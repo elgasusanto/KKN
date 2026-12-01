@@ -1,0 +1,131 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --color-canvas: #f8faf7;
+  --color-ivory: #f7f9ee;
+  --color-skywash: #e6f0f8;
+  --color-forest: #3f6b3a;
+  --color-forest-dark: #2b4b28;
+  --color-forest-deep: #18221d;
+  --color-leaf: #58b95a;
+  --color-sage: #a8c97a;
+  --color-sage-tint: #ddecc8;
+  --color-ink: #18221d;
+  --color-ink-muted: #52635b;
+  --color-blueprint: rgba(63, 107, 58, 0.085);
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    background-color: var(--color-canvas);
+    color: var(--color-ink);
+  }
+
+  body {
+    margin: 0;
+    overflow-x: hidden;
+    font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    background-color: var(--color-canvas);
+  }
+
+  a:focus-visible,
+  button:focus-visible,
+  input:focus-visible {
+    outline: 2px solid var(--color-forest);
+    outline-offset: 2px;
+  }
+}
+
+/* Reference #4 architectural drafting grid + soft Reference #2 organic sky halo */
+.architectural-canvas {
+  background-color: #f8faf7;
+  background-image:
+    radial-gradient(circle at 50% 48%, rgba(214, 233, 247, 0.68) 0%, rgba(230, 240, 248, 0.34) 36%, rgba(248, 250, 247, 0) 68%),
+    linear-gradient(to right, rgba(63, 107, 58, 0.055) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(63, 107, 58, 0.055) 1px, transparent 1px);
+  background-size: 100% 100%, 72px 72px, 72px 72px;
+}
+
+/* Corner bracket box inspired directly by Reference #4 */
+.bracket-box {
+  position: relative;
+}
+
+.bracket-box::before,
+.bracket-box::after,
+.bracket-box > .bracket-inner::before,
+.bracket-box > .bracket-inner::after {
+  content: '';
+  position: absolute;
+  width: 9px;
+  height: 9px;
+  border-color: rgba(63, 107, 58, 0.38);
+  pointer-events: none;
+}
+
+.bracket-box::before {
+  top: 0;
+  left: 0;
+  border-top: 1px solid;
+  border-left: 1px solid;
+}
+
+.bracket-box::after {
+  top: 0;
+  right: 0;
+  border-top: 1px solid;
+  border-right: 1px solid;
+}
+
+.bracket-box > .bracket-inner::before {
+  bottom: 0;
+  left: 0;
+  border-bottom: 1px solid;
+  border-left: 1px solid;
+}
+
+.bracket-box > .bracket-inner::after {
+  bottom: 0;
+  right: 0;
+  border-bottom: 1px solid;
+  border-right: 1px solid;
+}
+
+@keyframes heroFadeUp {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.hero-enter {
+  animation: heroFadeUp 0.65s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.hero-enter-delay-1 {
+  animation: heroFadeUp 0.65s cubic-bezier(0.22, 1, 0.36, 1) 0.1s both;
+}
+
+.hero-enter-delay-2 {
+  animation: heroFadeUp 0.65s cubic-bezier(0.22, 1, 0.36, 1) 0.2s both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .hero-enter,
+  .hero-enter-delay-1,
+  .hero-enter-delay-2 {
+    animation: none;
+    opacity: 1;
+    transform: none;
+  }
+}
