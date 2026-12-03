@@ -73,9 +73,12 @@ const SceneRig: React.FC<SceneRigProps> = ({
     smoothPitchRef.current = THREE.MathUtils.lerp(smoothPitchRef.current, dragPitchRef.current, Math.min(1, dt * 8));
 
     const aspect = size.width / Math.max(1, size.height);
-    const mobileScale = aspect < 0.85 ? 1.48 : aspect < 1.15 ? 1.2 : 1.0;
+    const isPortraitPhone = aspect < 0.72;
+    const mobileScale = isPortraitPhone ? 1.88 : aspect < 0.95 ? 1.52 : aspect < 1.15 ? 1.2 : 1.0;
 
-    targetLookVec.current.set(sampled.look[0], sampled.look[1], sampled.look[2]);
+    // On portrait phones, gently offset camera look target slightly upward so 3D sits cleanly in middle zone
+    const portraitLookYOffset = isPortraitPhone ? 0.06 : 0;
+    targetLookVec.current.set(sampled.look[0], sampled.look[1] + portraitLookYOffset, sampled.look[2]);
     const relX = (sampled.cam[0] - sampled.look[0]) * mobileScale;
     const relY = (sampled.cam[1] - sampled.look[1]) * mobileScale;
     const relZ = (sampled.cam[2] - sampled.look[2]) * mobileScale;
@@ -124,6 +127,7 @@ const SceneRig: React.FC<SceneRigProps> = ({
         frontOpacityRef={frontOpacityRef}
         pinsOpacity={pinsOpacity}
         dimsOpacity={dimsOpacity}
+        isCompactViewport={size.width < 768}
         showSketchEdges={showSketchEdges}
         xrayEnabled={xrayEnabled}
         activePin={activePin}

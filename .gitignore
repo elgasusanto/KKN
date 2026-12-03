@@ -1,0 +1,4 @@
+# Environment & secrets (never commit real API keys or DB passwords)
+.env
+.env.*
+!.env.example

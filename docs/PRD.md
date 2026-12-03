@@ -178,8 +178,8 @@ Database menggunakan **2 tabel relasional** agar data selalu dibedakan berdasark
 
 | Tahap | Pekerjaan | Status |
 | :--- | :--- | :--- |
-| **Tahap 1** | Setup Vite + React + Three.js + Skill UI/UX + Model 3D SketchUp 1 Bilik Monolitik + Halaman Utama (`/`) versi awal | **Selesai (versi awal)** |
-| **Tahap 2** | **Penyelarasan Data Resmi (`1.02`/`4.02`):** Ubah simulator & Halaman Utama (`/`) ke parameter utama **Berat (`kg`), Ketinggian (`cm`/`%`), Waktu Pembaruan, & sumber `Lingkungan Warga` vs `Tempat Penampungan`** + animasi tinggi tumpukan 3D dinamis | **Berikutnya** |
-| **Tahap 3** | **Halaman 6 Bilik 3D (`/unit`):** Digital Twin 6 bilik berderet + klik bilik + panel *light frosted glass* | Belum |
-| **Tahap 4** | **Halaman Dashboard 2D (`/dashboard` — Job `4.02`):** Murni 2D tanpa WebGL (gaya Ref #1 + Gauge Ref #3), pemisah sumber Penampungan vs Warga, grafik, & simulator | Belum |
+| **Tahap 1** | Setup Vite + React + Three.js + Skill UI/UX + Model 3D SketchUp 1 Bilik Monolitik + Halaman Utama (`/`) + Navbar Glassmorphism | **Selesai** |
+| **Tahap 2** | **Penyelarasan Data Resmi (`1.02`/`4.02`):** Simulator & Halaman Utama (`/`) diselaraskan ke **Berat (`kg`), Ketinggian (`cm`/`%`), Waktu Pembaruan, & sumber `Lingkungan Warga` vs `Tempat Penampungan`** + animasi tinggi tumpukan 3D dinamis + tata letak 3 zona mobile | **Selesai** |
+| **Tahap 3** | **Halaman 6 Bilik 3D (`/unit`):** Digital Twin 6 bilik berderet + klik bilik + panel *light frosted glass* | Berikutnya |
+| **Tahap 4** | **Halaman Dashboard 2D (`/dashboard` — Job `4.02`):** Murni 2D tanpa WebGL (ilustrasi isometrik Style #1 + Gauge Style #3), pemisah sumber Penampungan vs Warga, grafik SVG, unduh CSV, & format JSON Elektro (`1.02`) | **Selesai** |
 | **Tahap 5** | **Paket Integrasi Tim (`1.02` & `2.03`):** Dokumen kesepakatan tim Elektro + Migration/Seeder/API Controller Laravel + MySQL | Belum |

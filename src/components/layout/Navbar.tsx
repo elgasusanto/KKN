@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { ArrowRight, Box, Cuboid, LayoutDashboard, Menu, Pause, Play, X } from 'lucide-react';
 import { useTelemetry } from '../../services/telemetryContext';
@@ -13,41 +13,82 @@ export const Navbar: React.FC = () => {
   const location = useLocation();
   const { isRunning, toggleRunning } = useTelemetry();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
+
+  // Passive threshold listener (re-renders only when crossing 36px — zero scroll jank)
+  useEffect(() => {
+    const onScroll = () => {
+      const next = window.scrollY > 36;
+      setScrolled((prev) => (prev === next ? prev : next));
+    };
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
+
+  // Close mobile drawer on route change
+  useEffect(() => {
+    setMenuOpen(false);
+  }, [location.pathname]);
 
   const isOnDashboard = location.pathname === '/dashboard';
 
   return (
-    <header className="pointer-events-none fixed inset-x-0 top-3 z-50 px-3 sm:px-6 lg:px-10">
-      <div className="pointer-events-auto relative mx-auto flex h-14 max-w-[1380px] items-center justify-between rounded-2xl border border-white/80 bg-white/74 px-3.5 shadow-[0_10px_34px_rgba(24,34,29,0.08)] ring-1 ring-forest/10 backdrop-blur-xl transition-all duration-300 sm:h-16 sm:px-5">
-        {/* Specular top glass highlight */}
+    <header
+      className={`pointer-events-none fixed inset-x-0 z-50 px-3 transition-[top,padding] duration-300 ease-out motion-reduce:transition-none sm:px-6 ${
+        scrolled ? 'top-2.5' : 'top-3.5'
+      }`}
+    >
+      {/* True Floating Glassmorphism Pill Container */}
+      <div
+        className={`pointer-events-auto relative mx-auto flex items-center justify-between rounded-full border border-white/85 ring-1 transition-all duration-300 ease-out motion-reduce:transition-none ${
+          scrolled
+            ? 'h-12 max-w-[820px] bg-white/84 px-2.5 shadow-[0_14px_38px_rgba(24,34,29,0.12)] ring-forest/15 backdrop-blur-2xl sm:h-[50px] sm:px-3'
+            : 'h-14 max-w-[1080px] bg-white/70 px-3 shadow-[0_10px_30px_rgba(24,34,29,0.07)] ring-forest/10 backdrop-blur-xl sm:h-[60px] sm:px-4'
+        }`}
+      >
+        {/* Top Specular Glass Rim Reflection */}
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute inset-x-6 top-0 h-px bg-gradient-to-r from-transparent via-white to-transparent"
+          className="pointer-events-none absolute inset-x-8 top-0 h-px bg-gradient-to-r from-transparent via-white to-transparent"
         />
 
-        {/* Brand Identity */}
+        {/* Left Brand Monogram */}
         <Link
           to="/"
-          className="group flex items-center gap-2.5 rounded-lg px-1.5 py-1 focus-visible:outline-forest"
+          className="group flex items-center gap-2.5 rounded-full py-1 pl-1 pr-2 focus-visible:outline-forest"
           aria-label="Beranda Komposter Pintar"
         >
-          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-forest text-white shadow-sm transition-transform duration-200 group-hover:scale-105">
-            <span className="font-serif text-base font-bold tracking-tight">KP</span>
+          <span
+            className={`flex shrink-0 items-center justify-center rounded-full bg-forest text-white shadow-sm transition-all duration-300 group-hover:scale-105 motion-reduce:transition-none ${
+              scrolled ? 'h-8 w-8' : 'h-9 w-9'
+            }`}
+          >
+            <span className="font-serif text-sm font-bold tracking-tight">KP</span>
           </span>
+
           <div className="leading-tight">
-            <span className="block font-serif text-base font-semibold tracking-tight text-ink transition-colors group-hover:text-forest sm:text-lg">
+            <span
+              className={`block font-serif font-semibold tracking-tight text-ink transition-all duration-300 group-hover:text-forest motion-reduce:transition-none ${
+                scrolled ? 'text-sm sm:text-[15px]' : 'text-base sm:text-[17px]'
+              }`}
+            >
               Komposter<span className="italic font-normal text-forest">Pintar</span>
             </span>
-            <span className="hidden font-mono text-[10px] uppercase tracking-[0.18em] text-ink-muted sm:block">
-              MONITORING ORGANIK KKN
+            <span
+              className={`hidden overflow-hidden font-mono text-[9.5px] uppercase tracking-[0.18em] text-ink-muted transition-all duration-300 motion-reduce:transition-none sm:block ${
+                scrolled ? 'max-h-0 opacity-0' : 'max-h-4 opacity-100'
+              }`}
+            >
+              MONITORING ORGANIK
             </span>
           </div>
         </Link>
 
-        {/* Center Segmented Glass Navigation Pills */}
+        {/* Center Segmented Floating Pill Navigation */}
         <nav
           aria-label="Navigasi utama"
-          className="hidden items-center gap-1 rounded-xl border border-forest/10 bg-forest-mist/55 p-1 backdrop-blur-md md:flex"
+          className={`hidden items-center gap-1 rounded-full border border-forest/10 bg-forest-mist/60 p-1 backdrop-blur-md transition-all duration-300 motion-reduce:transition-none md:flex`}
         >
           {NAV_ITEMS.map((item) => {
             const active = location.pathname === item.to;
@@ -56,25 +97,30 @@ export const Navbar: React.FC = () => {
               <Link
                 key={item.to}
                 to={item.to}
-                className={`flex min-h-[38px] items-center gap-2 rounded-lg px-3.5 py-1.5 font-sans text-xs font-medium transition-all duration-200 ${
+                aria-current={active ? 'page' : undefined}
+                className={`flex items-center gap-1.5 rounded-full font-sans text-xs font-medium transition-all duration-200 ${
+                  scrolled ? 'min-h-[34px] px-3 py-1' : 'min-h-[36px] px-3.5 py-1.5'
+                } ${
                   active
                     ? 'bg-forest text-white shadow-sm'
-                    : 'text-ink-muted hover:bg-white/80 hover:text-ink'
+                    : 'text-ink-muted hover:bg-white/85 hover:text-ink'
                 }`}
               >
-                <Icon className="h-3.5 w-3.5" />
+                <Icon className="h-3.5 w-3.5 shrink-0" />
                 <span>{item.label}</span>
               </Link>
             );
           })}
         </nav>
 
-        {/* Right Controls: Transparent Simulation Toggle + Contextual Primary CTA */}
-        <div className="hidden items-center gap-2.5 md:flex">
+        {/* Right Controls: Simulation Status Pill + Contextual Primary CTA */}
+        <div className="hidden items-center gap-2 md:flex">
           <button
             type="button"
             onClick={toggleRunning}
-            className="flex min-h-[38px] cursor-pointer items-center gap-2 rounded-xl border border-forest/15 bg-white/75 px-3 py-1.5 font-mono text-[11px] font-medium tracking-wider text-ink-muted shadow-sm backdrop-blur-md transition-all duration-200 hover:border-forest/40 hover:bg-white hover:text-ink"
+            className={`flex cursor-pointer items-center gap-1.5 rounded-full border border-forest/15 bg-white/80 font-mono text-[10.5px] font-medium tracking-wider text-ink-muted shadow-sm backdrop-blur-md transition-all duration-200 hover:border-forest/45 hover:bg-white hover:text-ink ${
+              scrolled ? 'min-h-[34px] px-2.5 py-1' : 'min-h-[38px] px-3 py-1.5'
+            }`}
             aria-label={isRunning ? 'Jeda simulator IoT' : 'Jalankan simulator IoT'}
             title={
               isRunning
@@ -85,26 +131,30 @@ export const Navbar: React.FC = () => {
             <span
               className={`h-2 w-2 rounded-full ${isRunning ? 'bg-forest-leaf' : 'bg-ink-subtle'}`}
             />
-            <span>{isRunning ? 'SIMULASI' : 'DIJEDA'}</span>
+            <span className={scrolled ? 'hidden lg:inline' : 'inline'}>
+              {isRunning ? 'SIMULASI' : 'DIJEDA'}
+            </span>
             {isRunning ? <Pause className="h-3 w-3" /> : <Play className="h-3 w-3" />}
           </button>
 
           <Link
             to={isOnDashboard ? '/' : '/dashboard'}
-            className="group flex min-h-[38px] items-center gap-1.5 rounded-xl bg-forest-deep px-3.5 py-1.5 font-mono text-[11px] font-medium tracking-[0.12em] text-white shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:bg-forest active:translate-y-0"
+            className={`group flex items-center gap-1.5 rounded-full bg-forest-deep font-mono text-[11px] font-medium tracking-[0.11em] text-white shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:bg-forest active:translate-y-0 ${
+              scrolled ? 'min-h-[34px] px-3.5 py-1' : 'min-h-[38px] px-4 py-1.5'
+            }`}
           >
-            <span>{isOnDashboard ? 'LIHAT 3D' : 'MONITORING'}</span>
+            <span>{isOnDashboard ? '3D VIEW' : 'MONITORING'}</span>
             <ArrowRight className="h-3.5 w-3.5 transition-transform duration-200 group-hover:translate-x-0.5" />
           </Link>
         </div>
 
-        {/* Mobile Glass Menu Trigger (44x44px touch target) */}
+        {/* Mobile Circular Touch Trigger (Maintains >= 44px touch target even when shrunk!) */}
         <button
           type="button"
           onClick={() => setMenuOpen((v) => !v)}
           aria-expanded={menuOpen}
           aria-label={menuOpen ? 'Tutup menu navigasi' : 'Buka menu navigasi'}
-          className="flex h-11 w-11 cursor-pointer items-center justify-center rounded-xl border border-forest/15 bg-white/80 text-ink shadow-sm transition-colors hover:bg-white md:hidden"
+          className="flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-full border border-forest/15 bg-white/85 text-ink shadow-sm transition-colors hover:bg-white md:hidden"
         >
           {menuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
         </button>
@@ -112,7 +162,7 @@ export const Navbar: React.FC = () => {
 
       {/* Floating Frosted Glass Mobile Drawer */}
       {menuOpen && (
-        <div className="pointer-events-auto mx-auto mt-2 max-w-[1380px] rounded-2xl border border-white/80 bg-white/88 p-3 shadow-[0_14px_38px_rgba(24,34,29,0.12)] ring-1 ring-forest/10 backdrop-blur-xl md:hidden">
+        <div className="pointer-events-auto mx-auto mt-2 max-w-[1080px] rounded-3xl border border-white/85 bg-white/90 p-3 shadow-[0_16px_40px_rgba(24,34,29,0.13)] ring-1 ring-forest/10 backdrop-blur-2xl md:hidden">
           <div className="flex flex-col gap-1.5">
             {NAV_ITEMS.map((item) => {
               const active = location.pathname === item.to;
@@ -121,8 +171,9 @@ export const Navbar: React.FC = () => {
                 <Link
                   key={item.to}
                   to={item.to}
+                  aria-current={active ? 'page' : undefined}
                   onClick={() => setMenuOpen(false)}
-                  className={`flex min-h-[44px] items-center justify-between rounded-xl px-3.5 text-sm font-medium transition-colors ${
+                  className={`flex min-h-[44px] items-center justify-between rounded-full px-4 text-sm font-medium transition-colors ${
                     active
                       ? 'bg-forest text-white shadow-sm'
                       : 'text-ink-muted hover:bg-forest-mist/70 hover:text-ink'
@@ -140,7 +191,7 @@ export const Navbar: React.FC = () => {
             <button
               type="button"
               onClick={toggleRunning}
-              className="mt-1.5 flex min-h-[44px] cursor-pointer items-center justify-between rounded-xl border border-forest/15 bg-ivory/90 px-3.5 font-mono text-xs text-ink"
+              className="mt-1.5 flex min-h-[44px] cursor-pointer items-center justify-between rounded-full border border-forest/15 bg-ivory/95 px-4 font-mono text-xs text-ink"
             >
               <span className="flex items-center gap-2">
                 <span

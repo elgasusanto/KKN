@@ -12,6 +12,7 @@ interface ComposterBayMeshProps {
   frontOpacityRef: React.MutableRefObject<number>;
   pinsOpacity: number;
   dimsOpacity: number;
+  isCompactViewport: boolean;
   showSketchEdges: boolean;
   xrayEnabled: boolean;
   activePin: string | null;
@@ -131,6 +132,7 @@ export const ComposterBayMesh: React.FC<ComposterBayMeshProps> = ({
   frontOpacityRef,
   pinsOpacity,
   dimsOpacity,
+  isCompactViewport,
   showSketchEdges,
   xrayEnabled,
   activePin,
@@ -683,8 +685,8 @@ export const ComposterBayMesh: React.FC<ComposterBayMeshProps> = ({
         </group>
       </group>
 
-      {/* === 8. ARCHITECTURAL CAD DIMENSION LINES === */}
-      {dimsOpacity > 0.06 && (
+      {/* === 8. ARCHITECTURAL CAD DIMENSION LINES (Hidden on narrow mobile for clean framing) === */}
+      {dimsOpacity > 0.06 && !isCompactViewport && (
         <group name="ArchitecturalDimensions">
           <Line
             points={[
@@ -719,7 +721,7 @@ export const ComposterBayMesh: React.FC<ComposterBayMeshProps> = ({
           <Html position={[0, 0.02, 0.8]} center zIndexRange={[10, 0]}>
             <div
               style={{ opacity: dimsOpacity }}
-              className="pointer-events-none select-none rounded border border-blueprint bg-canvas/90 px-1.5 py-0.5 font-mono text-[10px] font-medium tracking-wider text-ink-muted"
+              className="pointer-events-none select-none whitespace-nowrap rounded border border-blueprint bg-canvas/90 px-1.5 py-0.5 font-mono text-[10px] font-medium tracking-wider text-ink-muted"
             >
               120 CM
             </div>
@@ -758,7 +760,7 @@ export const ComposterBayMesh: React.FC<ComposterBayMeshProps> = ({
           <Html position={[0.88, 0.48, 0.5]} center zIndexRange={[10, 0]}>
             <div
               style={{ opacity: dimsOpacity }}
-              className="pointer-events-none select-none rounded border border-blueprint bg-canvas/90 px-1.5 py-0.5 font-mono text-[10px] font-medium tracking-wider text-ink-muted"
+              className="pointer-events-none select-none whitespace-nowrap rounded border border-blueprint bg-canvas/90 px-1.5 py-0.5 font-mono text-[10px] font-medium tracking-wider text-ink-muted"
             >
               95 CM
             </div>
