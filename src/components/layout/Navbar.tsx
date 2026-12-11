@@ -4,7 +4,7 @@ import { ArrowRight, Box, Cuboid, LayoutDashboard, Menu, Pause, Play, X } from '
 import { useTelemetry } from '../../services/telemetryContext';
 
 const NAV_ITEMS = [
-  { to: '/', label: 'Beranda 3D', icon: Cuboid },
+  { to: '/', label: 'Beranda', icon: Cuboid },
   { to: '/unit', label: '6 Bilik 3D', icon: Box },
   { to: '/dashboard', label: 'Dashboard 2D', icon: LayoutDashboard }
 ];
