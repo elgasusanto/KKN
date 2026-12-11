@@ -11,7 +11,8 @@ import {
   Fan,
   Layers,
   Scale,
-  TrendingUp
+  TrendingUp,
+  Zap
 } from 'lucide-react';
 import { useTelemetry } from '../services/telemetryContext';
 import { CAPACITY_STATUS_LABELS, SCENARIO_PRESETS } from '../types/telemetry';
@@ -47,7 +48,20 @@ export const HomePage: React.FC = () => {
   const [showSketchEdges, setShowSketchEdges] = useState<boolean>(true);
   const [xrayEnabled, setXrayEnabled] = useState<boolean>(true);
   const [activePin, setActivePin] = useState<string | null>(null);
+  const [mobileLightMode, setMobileLightMode] = useState<boolean>(false);
+  const [isSmallScreen, setIsSmallScreen] = useState<boolean>(() =>
+    typeof window !== 'undefined' ? window.matchMedia('(max-width: 1023px)').matches : false
+  );
   const [clockText, setClockText] = useState<string>(() => formatClockWib(new Date()));
+
+  useEffect(() => {
+    const mq = window.matchMedia('(max-width: 1023px)');
+    const onChange = (e: MediaQueryListEvent) => setIsSmallScreen(e.matches);
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, []);
+
+  const useLight2D = isSmallScreen && mobileLightMode;
 
   useEffect(() => {
     const id = window.setInterval(() => setClockText(formatClockWib(new Date())), 1000);
@@ -91,9 +105,9 @@ export const HomePage: React.FC = () => {
   const sampled = useMemo(() => sampleMotion(uiProgress, xrayEnabled), [uiProgress, xrayEnabled]);
   const currentStage = SCROLL_STAGES[sampled.stageIndex] ?? SCROLL_STAGES[0];
 
-  const heroOverlayOpacity = Math.max(0, Math.min(1, 1 - (uiProgress - 0.1) / 0.14));
-  const detailOverlayOpacity = Math.max(0, Math.min(1, (uiProgress - 0.2) / 0.12));
-  const showSimulatorCard = uiProgress >= 0.66;
+  const heroOverlayOpacity = useLight2D ? 1 : Math.max(0, Math.min(1, 1 - (uiProgress - 0.1) / 0.14));
+  const detailOverlayOpacity = useLight2D ? 0 : Math.max(0, Math.min(1, (uiProgress - 0.2) / 0.12));
+  const showSimulatorCard = !useLight2D && uiProgress >= 0.66;
 
   return (
     <main className="relative bg-canvas text-ink">
@@ -103,23 +117,41 @@ export const HomePage: React.FC = () => {
       <section
         ref={trackRef}
         aria-label="Presentasi 3D Interaktif Komposter Pintar"
-        className="relative h-[440vh] w-full"
+        className={`relative w-full ${useLight2D ? 'min-h-screen' : 'h-[440vh]'}`}
       >
         <div className="architectural-canvas sticky top-0 h-screen w-full overflow-hidden pt-20">
           <BlueprintDecor />
 
-          {/* Centered Persistent Three.js SketchUp Maquette Canvas */}
+          {/* Centered Persistent Three.js SketchUp Maquette Canvas (or 0-WebGL 2D Fallback on Mobile Light Mode) */}
           <div className="absolute inset-0 z-10 pt-16">
-            <ScrollSceneCanvas
-              bay={selectedBay}
-              scrollProgressRef={scrollProgressRef}
-              pinsOpacity={sampled.pinsOpacity}
-              dimsOpacity={sampled.dimsOpacity}
-              showSketchEdges={showSketchEdges}
-              xrayEnabled={xrayEnabled}
-              activePin={activePin}
-              onSelectPin={setActivePin}
-            />
+            {useLight2D ? (
+              <div className="flex h-full w-full items-center justify-center px-4 pb-24 pt-24">
+                <div className="w-full max-w-sm overflow-hidden rounded-2xl border border-forest/15 bg-[#e6efe6] shadow-md">
+                  <img
+                    src="/images/komposter-isometric.jpg"
+                    alt="Ilustrasi isometrik bak komposter organik 6 bilik"
+                    className="h-52 w-full object-cover object-center"
+                  />
+                  <div className="flex items-center justify-between border-t border-forest/10 bg-white/95 px-3.5 py-2 font-mono text-[11px]">
+                    <span className="text-ink-muted">MODE RINGAN 2D (0% GPU)</span>
+                    <span className="font-semibold text-forest">
+                      {selectedBay.height_cm.toFixed(0)}/{selectedBay.max_height_cm} cm
+                    </span>
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <ScrollSceneCanvas
+                bay={selectedBay}
+                scrollProgressRef={scrollProgressRef}
+                pinsOpacity={sampled.pinsOpacity}
+                dimsOpacity={sampled.dimsOpacity}
+                showSketchEdges={showSketchEdges}
+                xrayEnabled={xrayEnabled}
+                activePin={activePin}
+                onSelectPin={setActivePin}
+              />
+            )}
           </div>
 
           {/* STAGE 1 OVERLAY: Clean 3-Zone Mobile Layout + Desktop Ref #4 Layout */}
@@ -144,13 +176,24 @@ export const HomePage: React.FC = () => {
                     KOMPOSTER <span className="italic font-normal text-forest">PINTAR</span>
                   </h1>
                 </div>
-                <span className="shrink-0 rounded-full border border-forest/20 bg-white/85 px-2.5 py-1 font-mono text-[10px] font-semibold text-forest shadow-sm backdrop-blur-md">
-                  6 BILIK · 3 WARGA
-                </span>
+                <button
+                  type="button"
+                  onClick={() => setMobileLightMode((v) => !v)}
+                  aria-pressed={mobileLightMode}
+                  className={`flex min-h-[34px] shrink-0 cursor-pointer items-center gap-1 rounded-full border px-2.5 py-1 font-mono text-[10px] font-semibold shadow-sm transition-colors ${
+                    mobileLightMode
+                      ? 'border-forest bg-forest text-white'
+                      : 'border-forest/25 bg-white/92 text-forest hover:bg-forest-mist'
+                  }`}
+                  title="Beralih ke gambar 2D ringan jika HP terasa lambat"
+                >
+                  <Zap className="h-3 w-3" />
+                  <span>{mobileLightMode ? 'AKTIFKAN 3D' : 'MODE RINGAN'}</span>
+                </button>
               </div>
 
-              {/* Compact Frosted Live Telemetry Strip for Mobile */}
-              <div className="flex items-center justify-between gap-2 rounded-xl border border-white/80 bg-white/82 px-3 py-2 shadow-sm ring-1 ring-forest/10 backdrop-blur-md">
+              {/* Compact Light-Blur Live Telemetry Strip for Mobile */}
+              <div className="flex items-center justify-between gap-2 rounded-xl border border-white/80 bg-white/92 px-3 py-2 shadow-sm ring-1 ring-forest/10 backdrop-blur-sm">
                 <div className="flex items-center gap-1.5">
                   <span
                     className={`h-2 w-2 rounded-full ${getStatusDotClass(selectedBay.capacity_status)}`}
@@ -304,7 +347,7 @@ export const HomePage: React.FC = () => {
               <div className="pointer-events-auto flex w-full flex-col items-center gap-2.5 lg:w-auto">
                 {/* Mobile Bay Selector Pills docked cleanly below 3D (Zero overlap!) */}
                 <div
-                  className="grid w-full max-w-sm grid-cols-6 gap-1.5 rounded-xl border border-white/80 bg-white/80 p-1.5 shadow-sm ring-1 ring-forest/10 backdrop-blur-md lg:hidden"
+                  className="grid w-full max-w-sm grid-cols-6 gap-1.5 rounded-xl border border-white/80 bg-white/92 p-1.5 shadow-sm ring-1 ring-forest/10 backdrop-blur-sm lg:hidden"
                   role="group"
                   aria-label="Pilih bilik komposter mobile"
                 >
@@ -335,28 +378,36 @@ export const HomePage: React.FC = () => {
                 <div className="grid w-full max-w-sm grid-cols-2 gap-2 lg:flex lg:w-auto lg:max-w-none lg:items-center lg:gap-2.5">
                   <button
                     type="button"
-                    onClick={() => jumpToScroll(0.38)}
+                    onClick={() => {
+                      if (useLight2D) {
+                        setMobileLightMode(false);
+                      } else {
+                        jumpToScroll(0.38);
+                      }
+                    }}
                     className="group flex min-h-[44px] cursor-pointer items-center justify-center gap-2 rounded-xl bg-forest-deep px-4 py-2.5 font-mono text-[11px] font-medium tracking-[0.12em] text-white shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:bg-forest active:translate-y-0 sm:px-5 sm:text-xs"
                   >
-                    <span>BUKA ISI IOT</span>
+                    <span>{useLight2D ? 'AKTIFKAN 3D' : 'BUKA ISI IOT'}</span>
                     <ArrowRight className="h-3.5 w-3.5 transition-transform duration-200 group-hover:translate-x-0.5" />
                   </button>
                   <Link
                     to="/dashboard"
-                    className="flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-forest/30 bg-white/88 px-4 py-2.5 font-mono text-[11px] font-medium tracking-[0.1em] text-forest backdrop-blur-md transition-all duration-200 hover:-translate-y-0.5 hover:border-forest hover:bg-white sm:text-xs"
+                    className="flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-forest/30 bg-white/92 px-4 py-2.5 font-mono text-[11px] font-medium tracking-[0.1em] text-forest backdrop-blur-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-forest hover:bg-white sm:bg-white/88 sm:text-xs sm:backdrop-blur-md"
                   >
                     <span>DASHBOARD 2D</span>
                   </Link>
                 </div>
 
-                <button
-                  type="button"
-                  onClick={() => jumpToScroll(0.38)}
-                  className="flex cursor-pointer items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.22em] text-ink-muted transition-colors hover:text-forest"
-                >
-                  <ArrowDown className="h-3 w-3" />
-                  <span>SCROLL TO ZOOM IN</span>
-                </button>
+                {!useLight2D && (
+                  <button
+                    type="button"
+                    onClick={() => jumpToScroll(0.38)}
+                    className="flex cursor-pointer items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.22em] text-ink-muted transition-colors hover:text-forest"
+                  >
+                    <ArrowDown className="h-3 w-3" />
+                    <span>SCROLL TO ZOOM IN</span>
+                  </button>
+                )}
               </div>
 
               <div className="pointer-events-auto hidden items-center gap-4 font-mono text-[11px] tracking-[0.14em] text-ink-muted lg:flex">
@@ -375,7 +426,7 @@ export const HomePage: React.FC = () => {
             }}
             className="pointer-events-none absolute inset-x-0 bottom-3 z-20 mx-auto flex max-w-[1440px] flex-col items-start justify-between gap-2 px-4 transition-opacity duration-200 sm:bottom-5 sm:flex-row sm:items-end sm:gap-3 sm:px-8 lg:px-12"
           >
-            <div className="bracket-box pointer-events-auto w-full max-w-md rounded-sm bg-white/84 shadow-[0_10px_30px_rgba(24,34,29,0.08)] backdrop-blur-xl">
+            <div className="bracket-box pointer-events-auto w-full max-w-md rounded-sm bg-white/92 shadow-[0_10px_30px_rgba(24,34,29,0.08)] backdrop-blur-sm sm:bg-white/84 sm:backdrop-blur-xl">
               <div className="bracket-inner p-3 sm:p-4">
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-blueprint pb-1.5 sm:pb-2">
                   <div className="flex items-center gap-2">
@@ -442,7 +493,7 @@ export const HomePage: React.FC = () => {
             </div>
 
             {showSimulatorCard && (
-              <div className="bracket-box pointer-events-auto w-full max-w-sm rounded-sm bg-white/84 shadow-[0_10px_30px_rgba(24,34,29,0.08)] backdrop-blur-xl">
+              <div className="bracket-box pointer-events-auto w-full max-w-sm rounded-sm bg-white/92 shadow-[0_10px_30px_rgba(24,34,29,0.08)] backdrop-blur-sm sm:bg-white/84 sm:backdrop-blur-xl">
                 <div className="bracket-inner p-3 sm:p-4">
                   <div className="flex items-center justify-between border-b border-blueprint pb-2">
                     <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.18em] text-forest">

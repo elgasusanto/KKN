@@ -39,12 +39,12 @@ export const Navbar: React.FC = () => {
         scrolled ? 'top-2.5' : 'top-3.5'
       }`}
     >
-      {/* True Floating Glassmorphism Pill Container */}
+      {/* True Floating Glassmorphism Pill Container (Lighter blur on mobile for 60fps over WebGL; full blur on PC) */}
       <div
         className={`pointer-events-auto relative mx-auto flex items-center justify-between rounded-full border border-white/85 ring-1 transition-all duration-300 ease-out motion-reduce:transition-none ${
           scrolled
-            ? 'h-12 max-w-[820px] bg-white/84 px-2.5 shadow-[0_14px_38px_rgba(24,34,29,0.12)] ring-forest/15 backdrop-blur-2xl sm:h-[50px] sm:px-3'
-            : 'h-14 max-w-[1080px] bg-white/70 px-3 shadow-[0_10px_30px_rgba(24,34,29,0.07)] ring-forest/10 backdrop-blur-xl sm:h-[60px] sm:px-4'
+            ? 'h-12 max-w-[820px] bg-white/92 px-2.5 shadow-[0_14px_38px_rgba(24,34,29,0.12)] ring-forest/15 backdrop-blur-sm sm:h-[50px] sm:px-3 md:bg-white/84 md:backdrop-blur-2xl'
+            : 'h-14 max-w-[1080px] bg-white/90 px-3 shadow-[0_10px_30px_rgba(24,34,29,0.07)] ring-forest/10 backdrop-blur-sm sm:h-[60px] sm:px-4 md:bg-white/70 md:backdrop-blur-xl'
         }`}
       >
         {/* Top Specular Glass Rim Reflection */}
@@ -162,7 +162,7 @@ export const Navbar: React.FC = () => {
 
       {/* Floating Frosted Glass Mobile Drawer */}
       {menuOpen && (
-        <div className="pointer-events-auto mx-auto mt-2 max-w-[1080px] rounded-3xl border border-white/85 bg-white/90 p-3 shadow-[0_16px_40px_rgba(24,34,29,0.13)] ring-1 ring-forest/10 backdrop-blur-2xl md:hidden">
+        <div className="pointer-events-auto mx-auto mt-2 max-w-[1080px] rounded-3xl border border-white/85 bg-white/95 p-3 shadow-[0_16px_40px_rgba(24,34,29,0.13)] ring-1 ring-forest/10 backdrop-blur-md md:hidden">
           <div className="flex flex-col gap-1.5">
             {NAV_ITEMS.map((item) => {
               const active = location.pathname === item.to;
