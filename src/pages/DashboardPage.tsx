@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import {
   AlertTriangle,
   ArrowRight,
@@ -43,6 +43,9 @@ function formatTimeWib(iso: string): string {
   });
 }
 
+/** A device that has not reported for this long is flagged as stale/offline. */
+const STALE_AFTER_SEC = 120;
+
 function formatRelativeSeconds(iso: string, nowMs: number): string {
   const diffSec = Math.max(0, Math.round((nowMs - new Date(iso).getTime()) / 1000));
   if (diffSec < 3) return 'Baru saja';
@@ -79,6 +82,9 @@ export const DashboardPage: React.FC = () => {
   const [showJsonModal, setShowJsonModal] = useState<boolean>(false);
   const [copiedJson, setCopiedJson] = useState<boolean>(false);
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
+  // Developer-only extras (job codes, raw extra_data, Elektro JSON) appear with /dashboard?dev=1
+  const [searchParams] = useSearchParams();
+  const isDev = searchParams.has('dev');
 
   useEffect(() => {
     const id = window.setInterval(() => setNowMs(Date.now()), 1000);
@@ -206,13 +212,13 @@ export const DashboardPage: React.FC = () => {
           className="relative overflow-hidden rounded-3xl border border-forest/15 bg-gradient-to-br from-[#E2ECE2] via-[#EBF2EB] to-[#DCE8DF] shadow-[0_12px_36px_rgba(24,34,29,0.06)]"
         >
           {/* Isometric 6-chamber composter diorama image (lightweight static asset) */}
-          <div className="pointer-events-none absolute inset-y-0 right-0 hidden w-[58%] lg:block">
+          <div className="pointer-events-none absolute inset-y-0 right-0 hidden w-[52%] lg:block">
             <img
               src="/images/komposter-isometric.jpg"
               alt="Ilustrasi isometrik bak komposter organik 6 bilik"
               className="h-full w-full object-cover object-center opacity-95"
             />
-            <div className="absolute inset-0 bg-gradient-to-r from-[#E4EDE4] via-[#E4EDE4]/45 to-transparent" />
+            <div className="absolute inset-0 bg-gradient-to-r from-[#E4EDE4] via-[#E4EDE4]/40 to-transparent" />
           </div>
 
           <div className="relative z-10 grid grid-cols-1 gap-6 p-5 sm:p-7 lg:grid-cols-12 lg:items-end lg:p-8">
@@ -223,17 +229,19 @@ export const DashboardPage: React.FC = () => {
                   <span
                     className={`h-2 w-2 rounded-full ${isRunning ? 'bg-forest-leaf' : 'bg-ink-subtle'}`}
                   />
-                  {isRunning ? 'MODE SIMULASI · AKTIF' : 'MODE SIMULASI · DIJEDA'}
+                  {isRunning ? 'DATA SIMULASI · LANGSUNG' : 'DATA SIMULASI · DIJEDA'}
                 </span>
-                <span className="rounded-full border border-forest/15 bg-forest-mist/80 px-2.5 py-1 font-mono text-[10px] font-medium text-forest">
-                  JOB 4.02 · 0 WEBGL RINGAN
-                </span>
+                {isDev && (
+                  <span className="rounded-full border border-forest/15 bg-forest-mist/80 px-2.5 py-1 font-mono text-[10px] font-medium text-forest">
+                    JOB 4.02 · 0 WEBGL RINGAN
+                  </span>
+                )}
               </div>
 
               <h1 className="mt-3 font-serif text-3xl font-semibold tracking-tight text-ink sm:text-4xl">
                 Monitoring Sampah Organik
               </h1>
-              <p className="mt-1.5 max-w-xl text-sm leading-relaxed text-ink-muted">
+              <p className="mt-1.5 max-w-xl text-sm leading-relaxed text-ink-muted lg:max-w-md">
                 Pantau berat, ketinggian isi, dan status kapasitas di{' '}
                 <strong className="font-semibold text-ink">6 Bilik Tempat Penampungan</strong> serta{' '}
                 <strong className="font-semibold text-ink">3 Titik Lingkungan Warga</strong> secara
@@ -662,18 +670,30 @@ export const DashboardPage: React.FC = () => {
                       <p className="text-xs leading-relaxed text-ink-muted">{d.status_note}</p>
 
                       {isPenampungan && (
-                        <p className="font-mono text-[10px] text-ink-subtle">
-                          Slot extra_data: Suhu {d.extra_data.compost_temp.toFixed(1)}°C · Lembap{' '}
+                        <p className="font-mono text-[10px] text-ink-muted">
+                          Suhu kompos {d.extra_data.compost_temp.toFixed(1)}°C · Kelembapan{' '}
                           {d.extra_data.moisture.toFixed(0)}%
                         </p>
                       )}
 
                       <div className="flex items-center justify-between pt-1 font-mono text-[10px] text-ink-muted">
-                        <span className="flex items-center gap-1 tabular-nums">
-                          <Clock className="h-3 w-3 text-forest" />
-                          Diperbarui {formatRelativeSeconds(d.recorded_at, nowMs)} ·{' '}
-                          {formatTimeWib(d.recorded_at)} WIB
-                        </span>
+                        {(() => {
+                          const ageSec = (nowMs - new Date(d.recorded_at).getTime()) / 1000;
+                          const stale = !d.online || ageSec > STALE_AFTER_SEC;
+                          return stale ? (
+                            <span className="flex items-center gap-1 font-semibold tabular-nums text-red-700">
+                              <AlertTriangle className="h-3 w-3" />
+                              {d.online ? 'Data lama' : 'Perangkat offline'} · terakhir{' '}
+                              {formatRelativeSeconds(d.recorded_at, nowMs)}
+                            </span>
+                          ) : (
+                            <span className="flex items-center gap-1 tabular-nums">
+                              <Clock className="h-3 w-3 text-forest" />
+                              Diperbarui {formatRelativeSeconds(d.recorded_at, nowMs)} ·{' '}
+                              {formatTimeWib(d.recorded_at)} WIB
+                            </span>
+                          );
+                        })()}
                         <span className="font-semibold text-forest">
                           {isSelected ? 'Grafik Aktif' : 'Lihat Tren →'}
                         </span>
@@ -701,6 +721,7 @@ export const DashboardPage: React.FC = () => {
         {/* =============================================================== */}
         {/* 6. SIMULATOR DEMO CONTROLS & API JSON INSPECTOR (Job 1.02)      */}
         {/* =============================================================== */}
+        {isDev && (
         <section
           aria-label="Panel simulasi demo dan kontrak JSON tim Elektro"
           className="rounded-2xl border border-blueprint bg-white p-5 shadow-sm"
@@ -786,20 +807,16 @@ export const DashboardPage: React.FC = () => {
             </div>
           )}
         </section>
+        )}
 
         {/* Footer link back to 3D views */}
         <footer className="flex flex-col items-start justify-between gap-3 border-t border-blueprint pt-6 font-mono text-xs text-ink-muted sm:flex-row sm:items-center">
           <span>
-            Komposter Pintar KKN · Dashboard Monitoring Organik 2D (Job 4.02 — Siap Integrasi
-            Laravel &amp; MySQL)
+            Komposter Pintar KKN · Dashboard Monitoring Sampah Organik
           </span>
           <div className="flex items-center gap-5">
             <Link to="/" className="inline-flex items-center gap-1 transition-colors hover:text-forest">
-              <span>Beranda 3D</span>
-              <ArrowRight className="h-3 w-3" />
-            </Link>
-            <Link to="/unit" className="inline-flex items-center gap-1 transition-colors hover:text-forest">
-              <span>6 Bilik 3D</span>
+              <span>Beranda</span>
               <ArrowRight className="h-3 w-3" />
             </Link>
           </div>

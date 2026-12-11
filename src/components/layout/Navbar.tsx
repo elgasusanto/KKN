@@ -1,11 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { ArrowRight, Box, Cuboid, LayoutDashboard, Menu, Pause, Play, X } from 'lucide-react';
+import { ArrowRight, Cuboid, LayoutDashboard, Menu, Pause, Play, X } from 'lucide-react';
 import { useTelemetry } from '../../services/telemetryContext';
 
 const NAV_ITEMS = [
   { to: '/', label: 'Beranda', icon: Cuboid },
-  { to: '/unit', label: '6 Bilik 3D', icon: Box },
+  // '/unit' (6-bay 3D) is hidden from the menu until that page is built.
   { to: '/dashboard', label: 'Dashboard 2D', icon: LayoutDashboard }
 ];
 
@@ -138,12 +138,12 @@ export const Navbar: React.FC = () => {
           </button>
 
           <Link
-            to={isOnDashboard ? '/' : '/dashboard'}
+            to={isOnDashboard ? '/?3d=1' : '/dashboard'}
             className={`group flex items-center gap-1.5 rounded-full bg-forest-deep font-mono text-[11px] font-medium tracking-[0.11em] text-white shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:bg-forest active:translate-y-0 ${
               scrolled ? 'min-h-[34px] px-3.5 py-1' : 'min-h-[38px] px-4 py-1.5'
             }`}
           >
-            <span>{isOnDashboard ? '3D VIEW' : 'MONITORING'}</span>
+            <span>{isOnDashboard ? 'LIHAT 3D' : 'MONITORING'}</span>
             <ArrowRight className="h-3.5 w-3.5 transition-transform duration-200 group-hover:translate-x-0.5" />
           </Link>
         </div>

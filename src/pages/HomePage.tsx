@@ -1,5 +1,5 @@
 import React, { Suspense, lazy, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { Activity, ArrowRight, Cpu, Cuboid, Scale, TrendingUp } from 'lucide-react';
 import { useTelemetry } from '../services/telemetryContext';
 import { CAPACITY_STATUS_LABELS } from '../types/telemetry';
@@ -42,7 +42,9 @@ const Fallback3D: React.FC = () => (
 
 export const HomePage: React.FC = () => {
   const { penampunganBays, selectedBay, selectedBayNumber, selectBay } = useTelemetry();
-  const [show3D, setShow3D] = useState<boolean>(false);
+  const [searchParams, setSearchParams] = useSearchParams();
+  // 3D stays off by default; it opens only on button press or an explicit ?3d=1 link.
+  const [show3D, setShow3D] = useState<boolean>(() => searchParams.get('3d') === '1');
   const lowEnd = React.useMemo(looksLowEndDevice, []);
 
   if (show3D) {
@@ -51,6 +53,7 @@ export const HomePage: React.FC = () => {
         <Home3DPage
           onExit3D={() => {
             setShow3D(false);
+            if (searchParams.has('3d')) setSearchParams({}, { replace: true });
             window.scrollTo({ top: 0 });
           }}
         />
