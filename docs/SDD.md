@@ -277,4 +277,4 @@ sequenceDiagram
 | **Keamanan Database** | Seluruh query memakai *Prepared Statement* / Laravel Eloquent (anti SQL Injection) dan validasi tipe ketat pada `weight_kg` serta `height_cm`. |
 | **Performa Web & Mobile** | 0 WebGL pada `/dashboard` (`React.lazy` + `manualChunks`), maksimal 1 *WebGLRenderer* pada `/` & `/unit`, partikel 3D ≤ 30 mesh, tekstur prosedural di-*cache* 1 kali. |
 | **Aksesibilitas & UI** | Kontras teks ≥ 4,5:1, status memadukan warna + ikon + teks, tombol mobile ≥ `44×44px`, mendukung `prefers-reduced-motion`, dan bebas warna ungu/violet. |
-| **Verifikasi Wajib** | 1) `npm run build` (`tsc -b && vite build`, exit code 0); 2) Uji responsif mobile (`390px`) & desktop (`1440px`); 3) Uji integrasi API `POST`/`GET` dengan Postman sebelum uji langsung bersama ESP32 tim Elektro. |
+| **Verifikasi Wajib** | 1) `npm run build` (`tsc -b && vite build`, exit code 0); 2) Uji responsif Mobile (`390px`) & desktop (`1440px`); 3) Uji integrasi API `POST`/`GET` dengan Postman sebelum uji langsung bersama ESP32 tim Elektro. |
