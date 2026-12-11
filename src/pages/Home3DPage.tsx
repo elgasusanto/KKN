@@ -578,12 +578,6 @@ export const Home3DPage: React.FC<Home3DPageProps> = ({ onExit3D }) => {
                 <span>BUKA DASHBOARD 2D</span>
                 <ArrowRight className="h-3.5 w-3.5" />
               </Link>
-              <Link
-                to="/unit"
-                className="flex min-h-[44px] items-center gap-2 rounded-xl border border-forest/35 bg-white px-5 py-2.5 font-mono text-xs tracking-[0.14em] text-forest transition-all duration-200 hover:-translate-y-0.5 hover:bg-forest-mist"
-              >
-                <span>LIHAT 6 BILIK 3D</span>
-              </Link>
             </div>
           </div>
 
@@ -696,9 +690,6 @@ export const Home3DPage: React.FC<Home3DPageProps> = ({ onExit3D }) => {
             <span>Proyek KKN — Monitoring IoT Sampah Organik (6 Bilik + Lingkungan Warga)</span>
           </div>
           <div className="flex items-center gap-6">
-            <Link to="/unit" className="transition-colors hover:text-forest">
-              6 BILIK 3D
-            </Link>
             <Link to="/dashboard" className="transition-colors hover:text-forest">
               DASHBOARD 2D
             </Link>
