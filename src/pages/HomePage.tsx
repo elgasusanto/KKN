@@ -617,10 +617,10 @@ export const HomePage: React.FC = () => {
                 <ArrowRight className="h-3.5 w-3.5" />
               </Link>
               <Link
-                to="/unit"
+                to="/petugas"
                 className="flex min-h-[44px] items-center gap-2 rounded-xl border border-forest/35 bg-white px-5 py-2.5 font-mono text-xs tracking-[0.14em] text-forest transition-all duration-200 hover:-translate-y-0.5 hover:bg-forest-mist"
               >
-                <span>LIHAT 6 BILIK 3D</span>
+                <span>INPUT PETUGAS</span>
               </Link>
             </div>
           </div>
@@ -734,11 +734,11 @@ export const HomePage: React.FC = () => {
             <span>Proyek KKN — Monitoring IoT Sampah Organik (6 Bilik + Lingkungan Warga)</span>
           </div>
           <div className="flex items-center gap-6">
-            <Link to="/unit" className="transition-colors hover:text-forest">
-              6 BILIK 3D
-            </Link>
             <Link to="/dashboard" className="transition-colors hover:text-forest">
               DASHBOARD 2D
+            </Link>
+            <Link to="/petugas" className="transition-colors hover:text-forest">
+              INPUT PETUGAS
             </Link>
           </div>
         </div>
