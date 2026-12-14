@@ -1,17 +1,24 @@
 <?php
 
+use App\Http\Controllers\Api\DashboardMonitoringController;
 use App\Http\Controllers\Api\OrganicController;
-use App\Http\Middleware\VerifyIotApiKey;
-use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
-Route::get('/user', function (Request $request) {
-    return $request->user();
-})->middleware('auth:sanctum');
+Route::get('/health', function () {
+    return response()->json([
+        'status' => 'ok',
+        'service' => 'kkn-waste-monitoring-backend',
+        'timestamp' => now()->toIso8601String(),
+    ]);
+});
 
-// Penerimaan data dari ESP32 (wajib X-API-Key, maks. 60 request/menit)
-Route::post('/iot/organic', [OrganicController::class, 'storeFromIot'])
-    ->middleware(['throttle:60,1', VerifyIotApiKey::class]);
+Route::prefix('v1/monitoring')->group(function () {
+    Route::post('/organic', [OrganicController::class, 'store'])
+        ->middleware('iot.api_key');
 
-// Layanan data publik untuk web
-Route::get('/organic/latest', [OrganicController::class, 'latest']);
+    Route::get('/summary', [DashboardMonitoringController::class, 'summary']);
+    Route::get('/organic/latest', [DashboardMonitoringController::class, 'organicLatest']);
+    Route::get('/organic/history', [DashboardMonitoringController::class, 'organicHistory']);
+    Route::get('/anorganic/latest', [DashboardMonitoringController::class, 'anorganicLatest']);
+    Route::get('/anorganic/history', [DashboardMonitoringController::class, 'anorganicHistory']);
+});
