@@ -12,8 +12,14 @@ Route::get('/health', function () {
     ]);
 });
 
+// Rute kontrak SDD 7.2 (ESP32 & Feature Tests)
+Route::post('/iot/organic', [OrganicController::class, 'storeFromIot'])
+    ->middleware('iot.api_key');
+Route::get('/organic/latest', [OrganicController::class, 'latest']);
+
+// Rute v1 monitoring (Dashboard summary & history)
 Route::prefix('v1/monitoring')->group(function () {
-    Route::post('/organic', [OrganicController::class, 'store'])
+    Route::post('/organic', [OrganicController::class, 'storeFromIot'])
         ->middleware('iot.api_key');
 
     Route::get('/summary', [DashboardMonitoringController::class, 'summary']);
