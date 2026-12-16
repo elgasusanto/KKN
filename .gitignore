@@ -1,34 +1,49 @@
-# Dependencies
-node_modules/
-vendor/
-
-# Build outputs
-dist/
-dist-ssr/
-*.tsbuildinfo
-
-# Environment & secrets (never commit real API keys or DB passwords)
-.env
-.env.*
-!.env.example
-
-# Logs
-logs/
+# Miscellaneous
+*.class
 *.log
-npm-debug.log*
-yarn-debug.log*
-yarn-error.log*
-pnpm-debug.log*
-
-# Laravel / PHP runtime files
-/public/hot
-/public/storage
-
-# Editor
-.vscode/*
-!.vscode/extensions.json
+*.pyc
+*.swp
 .DS_Store
+.atom/
+.build/
+.buildlog/
+.history
+.svn/
+.swiftpm/
+migrate_working_dir/
 
-# Raw spreadsheets contain resident names/emails: never commit them
-*.xlsx
-analytics/input/
+# IntelliJ related
+*.iml
+*.ipr
+*.iws
+.idea/
+
+# The .vscode folder contains launch configuration and tasks you configure in
+# VS Code which you may wish to be included in version control, so this line
+# is commented out by default.
+#.vscode/
+
+# Flutter/Dart/Pub related
+**/doc/api/
+**/ios/Flutter/.last_build_id
+.dart_tool/
+.flutter-plugins-dependencies
+.pub-cache/
+.pub/
+/build/
+/coverage/
+
+# Symbolication related
+app.*.symbols
+
+# Obfuscation related
+app.*.map.json
+
+# Android Studio will place build artifacts here
+/android/app/debug
+/android/app/profile
+/android/app/release
+
+# Widget Preview related
+.widget_preview/
+KKN/

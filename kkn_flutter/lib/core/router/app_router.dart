@@ -10,14 +10,6 @@ import '../../features/tren/presentation/tren_screen.dart';
 import '../../shell/main_shell.dart';
 import 'routes.dart';
 
-/// Router utama.
-///
-/// - `/login` berada di luar shell (tanpa bottom navigation).
-/// - 5 tab berada di dalam [StatefulShellRoute.indexedStack] sehingga state
-///   tiap tab (scroll, filter, sub-tab) tetap tersimpan saat pindah tab.
-///
-/// TODO(auth): login bersifat opsional. Jika nanti wajib, tambahkan
-/// `redirect:` yang membaca status autentikasi.
 final GoRouter appRouter = GoRouter(
   initialLocation: R.organik,
   routes: [
@@ -29,7 +21,6 @@ final GoRouter appRouter = GoRouter(
     StatefulShellRoute.indexedStack(
       builder: (context, state, shell) => MainShell(shell: shell),
       branches: [
-        // Tab 1 - Organik (+ detail titik)
         StatefulShellBranch(routes: [
           GoRoute(
             path: R.organik,
@@ -39,14 +30,19 @@ final GoRouter appRouter = GoRouter(
               GoRoute(
                 path: ':deviceCode',
                 name: 'organik-detail',
-                builder: (context, state) => OrganikDetailScreen(
-                  deviceCode: state.pathParameters['deviceCode']!,
-                ),
+                builder: (context, state) {
+                  final extra = state.extra;
+                  final code = state.pathParameters['deviceCode'];
+                  final Map<String, dynamic> data =
+                      extra is Map<String, dynamic>
+                          ? {...extra, if (code != null) 'code': code}
+                          : {if (code != null) 'code': code};
+                  return OrganikDetailScreen(pointData: data);
+                },
               ),
             ],
           ),
         ]),
-        // Tab 2 - Anorganik
         StatefulShellBranch(routes: [
           GoRoute(
             path: R.anorganik,
@@ -54,7 +50,6 @@ final GoRouter appRouter = GoRouter(
             builder: (context, state) => const AnorganikScreen(),
           ),
         ]),
-        // Tab 3 - Peta
         StatefulShellBranch(routes: [
           GoRoute(
             path: R.peta,
@@ -62,7 +57,6 @@ final GoRouter appRouter = GoRouter(
             builder: (context, state) => const PetaScreen(),
           ),
         ]),
-        // Tab 4 - Tren (Organik / Anorganik / RT-RW pakai TabBar lokal)
         StatefulShellBranch(routes: [
           GoRoute(
             path: R.tren,
@@ -70,7 +64,6 @@ final GoRouter appRouter = GoRouter(
             builder: (context, state) => const TrenScreen(),
           ),
         ]),
-        // Tab 5 - Akun
         StatefulShellBranch(routes: [
           GoRoute(
             path: R.akun,
