@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Api\AnorganicController;
 use App\Http\Controllers\Api\DashboardMonitoringController;
 use App\Http\Controllers\Api\OrganicController;
 use Illuminate\Support\Facades\Route;
@@ -16,6 +17,10 @@ Route::get('/health', function () {
 Route::post('/iot/organic', [OrganicController::class, 'storeFromIot'])
     ->middleware('iot.api_key');
 Route::get('/organic/latest', [OrganicController::class, 'latest']);
+
+Route::post('/iot/anorganic', [AnorganicController::class, 'storeFromIot'])
+    ->middleware('iot.api_key:anorganic');
+Route::get('/anorganic/latest', [AnorganicController::class, 'latest']);
 
 // Rute v1 monitoring (Dashboard summary & history)
 Route::prefix('v1/monitoring')->group(function () {
