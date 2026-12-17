@@ -1,4 +1,5 @@
 
+import asyncio
 import logging
 from datetime import datetime
 
@@ -19,6 +20,9 @@ compost_records: list[dict] = []
 scale_records: list[dict] = []
 
 processed_entries: set[tuple[str, int]] = set()
+
+# Mencegah Scheduler dan Manual Sync berjalan bersamaan
+sync_lock = asyncio.Lock()
 
 node_status = {
     f"NODE_0{i}": {
@@ -112,12 +116,16 @@ def process_results(results: list[dict]) -> dict:
 
 
 async def sync_channel(channel) -> dict:
-    async with httpx.AsyncClient(timeout=HTTP_TIMEOUT) as client:
-        result = await fetch_channel(client, channel)
+    # Scheduler mengunci proses sinkronisasi
+    async with sync_lock:
+        async with httpx.AsyncClient(timeout=HTTP_TIMEOUT) as client:
+            result = await fetch_channel(client, channel)
 
-    return process_results([result])
+        return process_results([result])
 
 
 async def sync_thingspeak() -> dict:
-    results = await fetch_all_channels()
-    return process_results(results)
+    # Manual Sync menggunakan pengunci yang sama
+    async with sync_lock:
+        results = await fetch_all_channels()
+        return process_results(results)
