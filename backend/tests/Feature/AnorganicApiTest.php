@@ -2,35 +2,53 @@
 
 namespace Tests\Feature;
 
+use Illuminate\Support\Facades\Cache;
 use Tests\TestCase;
 
 class AnorganicApiTest extends TestCase
 {
-    private array $data = ['device_code' => 'ANORG-BILIK-01', 'weight_kg' => 28.0, 'height_cm' => 41.6];
-
     protected function setUp(): void
     {
         parent::setUp();
-        config(['iot.anorganic_api_key' => 'kunci-tes-anorganik']);
+        Cache::flush();
     }
 
-    public function test_data_diterima_dan_tampil_di_latest(): void
+    public function test_input_manual_valid_diterima_tanpa_api_key(): void
     {
-        $this->postJson('/api/iot/anorganic', $this->data, ['X-API-Key' => 'kunci-tes-anorganik'])->assertCreated();
+        $response = $this->postJson('/api/v1/monitoring/anorganic', [
+            'waste_type' => 'Plastik',
+            'weight_kg' => 12.5,
+            'location' => 'Bank Sampah RW 03',
+            'operator_name' => 'Budi Santoso',
+            'recorded_at' => '2026-12-17T08:30:00Z',
+            'notes' => 'Botol PET bersih',
+        ]);
 
-        $this->getJson('/api/anorganic/latest')
-            ->assertOk()
-            ->assertJsonPath('devices.0.device_code', 'ANORG-BILIK-01');
+        $response->assertCreated()
+            ->assertJsonPath('status', 'success')
+            ->assertJsonPath('data.waste_type', 'plastik')
+            ->assertJsonPath('data.weight_kg', 12.5)
+            ->assertJsonPath('data.location', 'Bank Sampah RW 03')
+            ->assertJsonPath('data.input_source', 'manual')
+            ->assertJsonPath('data.created_by', 'Budi Santoso')
+            ->assertJsonPath('data.notes', 'Botol PET bersih');
     }
 
-    public function test_api_key_salah_ditolak(): void
+    public function test_input_manual_tidak_valid_ditolak(): void
     {
-        $this->postJson('/api/iot/anorganic', $this->data, ['X-API-Key' => 'salah'])->assertUnauthorized();
+        $response = $this->postJson('/api/v1/monitoring/anorganic', [
+            'waste_type' => '',
+            'weight_kg' => -5,
+        ]);
+
+        $response->assertUnprocessable()
+            ->assertJsonValidationErrors(['waste_type', 'weight_kg', 'location', 'operator_name']);
     }
 
-    public function test_data_tidak_valid_ditolak(): void
+    public function test_endpoint_iot_anorganic_lama_sudah_tidak_ada(): void
     {
-        $this->postJson('/api/iot/anorganic', ['weight_kg' => 900], ['X-API-Key' => 'kunci-tes-anorganik'])
-            ->assertUnprocessable();
+        $response = $this->postJson('/api/iot/anorganic', []);
+
+        $response->assertNotFound();
     }
 }

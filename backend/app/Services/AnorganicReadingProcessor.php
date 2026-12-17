@@ -2,29 +2,30 @@
 
 namespace App\Services;
 
-use Carbon\Carbon;
+use Carbon\CarbonImmutable;
+use Illuminate\Support\Str;
 
 class AnorganicReadingProcessor
 {
-    public function __construct(private AnorganicDeviceRegistry $devices) {}
-
-    public function process(array $valid): array
+    /**
+     * @param  array<string, mixed>  $validated
+     * @return array<string, mixed>
+     */
+    public function process(array $validated): array
     {
-        $device = $this->devices->find($valid['device_code']);
-        $height = round((float) $valid['height_cm'], 2);
-
-        $extra = collect($valid['extra_data'] ?? [])
-            ->reject(fn ($v) => $v === null)
-            ->map(fn ($v) => round((float) $v, 2))
-            ->all();
+        $recordedAt = isset($validated['recorded_at']) && $validated['recorded_at'] !== null
+            ? CarbonImmutable::parse((string) $validated['recorded_at'])->setTimezone('Asia/Jakarta')
+            : CarbonImmutable::now('Asia/Jakarta');
 
         return [
-            'device_code' => $valid['device_code'],
-            'weight_kg' => round((float) $valid['weight_kg'], 2),
-            'height_cm' => $height,
-            'capacity_percent' => min(100, round($height / $device['max_height_cm'] * 100, 2)),
-            'recorded_at' => Carbon::parse($valid['recorded_at'] ?? now())->utc()->format('Y-m-d\TH:i:s\Z'),
-            'extra_data' => $extra ?: null,
+            'id' => (string) Str::uuid(),
+            'waste_type' => (string) $validated['waste_type'],
+            'weight_kg' => round((float) $validated['weight_kg'], 2),
+            'location' => (string) $validated['location'],
+            'input_source' => 'manual',
+            'created_by' => (string) $validated['operator_name'],
+            'notes' => isset($validated['notes']) ? (string) $validated['notes'] : null,
+            'recorded_at' => $recordedAt->toIso8601String(),
         ];
     }
 }

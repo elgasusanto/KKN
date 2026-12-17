@@ -6,19 +6,44 @@ use Illuminate\Support\Facades\Cache;
 
 class AnorganicReadingStore
 {
-    private const KEY = 'anorganic.latest';
+    private const CACHE_KEY = 'anorganic_manual_records';
+    private const MAX_RECORDS = 100;
 
-    public function save(array $reading): array
+    /**
+     * @param  array<string, mixed>  $record
+     * @return array<string, mixed>
+     */
+    public function save(array $record): array
     {
-        $all = Cache::get(self::KEY, []);
-        $all[$reading['device_code']] = $reading;
-        Cache::forever(self::KEY, $all);
+        $records = $this->all();
+        array_unshift($records, $record);
 
-        return $reading;
+        if (count($records) > self::MAX_RECORDS) {
+            $records = array_slice($records, 0, self::MAX_RECORDS);
+        }
+
+        Cache::forever(self::CACHE_KEY, $records);
+
+        return $record;
     }
 
-    public function latest(): array
+    /**
+     * @return array<int, array<string, mixed>>
+     */
+    public function all(): array
     {
-        return array_values(Cache::get(self::KEY, []));
+        $records = Cache::get(self::CACHE_KEY, []);
+
+        return is_array($records) ? array_values($records) : [];
+    }
+
+    /**
+     * @return array<string, mixed>|null
+     */
+    public function latest(): ?array
+    {
+        $records = $this->all();
+
+        return $records[0] ?? null;
     }
 }

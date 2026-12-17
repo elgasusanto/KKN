@@ -2,128 +2,152 @@
 
 namespace Tests\Feature;
 
+use App\Services\AnorganicReadingStore;
+use Illuminate\Support\Facades\Cache;
 use Tests\TestCase;
 
 class AnorganicValidationTest extends TestCase
 {
-    private array $valid = [
-        'device_code' => 'ANORG-BILIK-01',
-        'weight_kg' => 28.0,
-        'height_cm' => 41.6,
-        'extra_data' => ['temp_c' => 31.2, 'moisture_pct' => 22.0, 'gas_ppm' => 45],
-    ];
-
     protected function setUp(): void
     {
         parent::setUp();
-        config(['iot.anorganic_api_key' => 'kunci-tes-anorganik']);
+        Cache::flush();
     }
 
-    private function kirim(array $payload)
+    public function test_teks_input_dirapikan_dan_disimpan_sebagai_manual(): void
     {
-        return $this->postJson('/api/iot/anorganic', $payload, ['X-API-Key' => 'kunci-tes-anorganik']);
-    }
+        $response = $this->postJson('/api/v1/monitoring/anorganic', [
+            'waste_type' => '  Kertas  ',
+            'weight_kg' => 4.256,
+            'location' => '  Bank Sampah RW 01  ',
+            'operator_name' => '  Siti Aminah  ',
+            'notes' => '   ',
+        ]);
 
-    public function test_payload_valid_diproses_dan_capacity_dihitung(): void
-    {
-        $this->kirim([...$this->valid, 'recorded_at' => now()->utc()->subMinute()->format('Y-m-d\TH:i:s\Z')])
-            ->assertCreated()
-            ->assertJsonPath('data.device_code', 'ANORG-BILIK-01')
-            ->assertJsonPath('data.capacity_percent', 52)
-            ->assertJsonPath('data.input_source', 'iot')
-            ->assertJsonPath('data.extra_data.gas_ppm', 45);
-    }
-
-    public function test_kode_perangkat_dirapikan(): void
-    {
-        $this->kirim([...$this->valid, 'device_code' => '  anorg-bilik-01 '])
-            ->assertCreated()
-            ->assertJsonPath('data.device_code', 'ANORG-BILIK-01');
-    }
-
-    public function test_perangkat_tidak_terdaftar_ditolak(): void
-    {
-        $this->kirim([...$this->valid, 'device_code' => 'ANORG-BILIK-99'])
-            ->assertUnprocessable()
-            ->assertJsonValidationErrors('device_code');
-    }
-
-    public function test_format_kode_perangkat_salah_ditolak(): void
-    {
-        $this->kirim([...$this->valid, 'device_code' => 'ANORG-1'])
-            ->assertUnprocessable()
-            ->assertJsonValidationErrors('device_code');
-    }
-
-    public function test_perangkat_nonaktif_ditolak(): void
-    {
-        config(['iot.anorganic_devices.ANORG-BILIK-03.is_active' => false]);
-
-        $this->kirim([...$this->valid, 'device_code' => 'ANORG-BILIK-03'])
-            ->assertUnprocessable()
-            ->assertJsonValidationErrors('device_code');
+        $response->assertCreated()
+            ->assertJsonPath('data.waste_type', 'kertas')
+            ->assertJsonPath('data.weight_kg', 4.26)
+            ->assertJsonPath('data.location', 'Bank Sampah RW 01')
+            ->assertJsonPath('data.created_by', 'Siti Aminah')
+            ->assertJsonPath('data.input_source', 'manual')
+            ->assertJsonPath('data.notes', null);
     }
 
     public function test_field_wajib_kosong_ditolak(): void
     {
-        $this->kirim([])
+        $this->postJson('/api/v1/monitoring/anorganic', [])
             ->assertUnprocessable()
-            ->assertJsonValidationErrors(['device_code', 'weight_kg', 'height_cm']);
+            ->assertJsonValidationErrors(['waste_type', 'weight_kg', 'location', 'operator_name']);
     }
 
-    public function test_nilai_tidak_wajar_ditolak(): void
+    public function test_kategori_sampah_di_luar_daftar_ditolak(): void
     {
-        $this->kirim([...$this->valid, 'weight_kg' => 300])->assertJsonValidationErrors('weight_kg');
-        $this->kirim([...$this->valid, 'weight_kg' => -1])->assertJsonValidationErrors('weight_kg');
-        $this->kirim([...$this->valid, 'height_cm' => 120])->assertJsonValidationErrors('height_cm');
-        $this->kirim([...$this->valid, 'weight_kg' => 'abc'])->assertJsonValidationErrors('weight_kg');
+        $this->postJson('/api/v1/monitoring/anorganic', [
+            'waste_type' => 'organik',
+            'weight_kg' => 2.5,
+            'location' => 'Bank Sampah RW 02',
+            'operator_name' => 'Andi',
+        ])->assertUnprocessable()
+            ->assertJsonValidationErrors(['waste_type']);
     }
 
-    public function test_titik_warga_pakai_batas_sendiri(): void
+    public function test_berat_nol_negatif_atau_bukan_angka_ditolak(): void
     {
-        $this->kirim([...$this->valid, 'device_code' => 'ANORG-TITIK-01', 'weight_kg' => 60, 'height_cm' => 30])
+        $base = [
+            'waste_type' => 'plastik',
+            'location' => 'Bank Sampah RW 02',
+            'operator_name' => 'Andi',
+        ];
+
+        $this->postJson('/api/v1/monitoring/anorganic', $base + ['weight_kg' => 0])
             ->assertUnprocessable()
-            ->assertJsonValidationErrors('weight_kg');
-    }
+            ->assertJsonValidationErrors(['weight_kg']);
 
-    public function test_extra_data_tidak_valid_ditolak(): void
-    {
-        $this->kirim([...$this->valid, 'extra_data' => ['temp_c' => 500]])->assertJsonValidationErrors('extra_data.temp_c');
-        $this->kirim([...$this->valid, 'extra_data' => ['moisture_pct' => 120]])->assertJsonValidationErrors('extra_data.moisture_pct');
-        $this->kirim([...$this->valid, 'extra_data' => ['aneh' => 1]])->assertJsonValidationErrors('extra_data');
-        $this->kirim([...$this->valid, 'extra_data' => 'teks'])->assertJsonValidationErrors('extra_data');
+        $this->postJson('/api/v1/monitoring/anorganic', $base + ['weight_kg' => -0.5])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['weight_kg']);
+
+        $this->postJson('/api/v1/monitoring/anorganic', $base + ['weight_kg' => 'bukan-angka'])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['weight_kg']);
+
+        $this->postJson('/api/v1/monitoring/anorganic', $base + ['weight_kg' => 10001])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['weight_kg']);
     }
 
     public function test_timestamp_tidak_valid_ditolak(): void
     {
-        $this->kirim([...$this->valid, 'recorded_at' => now()->utc()->addHour()->format('Y-m-d\TH:i:s\Z')])
-            ->assertJsonValidationErrors('recorded_at');
-        $this->kirim([...$this->valid, 'recorded_at' => now()->utc()->subDays(30)->format('Y-m-d\TH:i:s\Z')])
-            ->assertJsonValidationErrors('recorded_at');
-        $this->kirim([...$this->valid, 'recorded_at' => 'kemarin sore'])
-            ->assertJsonValidationErrors('recorded_at');
+        $this->postJson('/api/v1/monitoring/anorganic', [
+            'waste_type' => 'logam',
+            'weight_kg' => 3.5,
+            'location' => 'Bank Sampah RW 04',
+            'operator_name' => 'Rina',
+            'recorded_at' => 'bukan-tanggal',
+        ])->assertUnprocessable()
+            ->assertJsonValidationErrors(['recorded_at']);
     }
 
-    public function test_timestamp_kosong_diisi_waktu_server(): void
+    public function test_timestamp_utc_dikonversi_ke_wib(): void
     {
-        $this->kirim($this->valid)->assertCreated()->assertJsonStructure(['data' => ['recorded_at']]);
+        $response = $this->postJson('/api/v1/monitoring/anorganic', [
+            'waste_type' => 'kaca',
+            'weight_kg' => 2.5,
+            'location' => 'Bank Sampah RW 04',
+            'operator_name' => 'Rina',
+            'recorded_at' => '2026-12-17T03:00:00Z',
+        ]);
+
+        $response->assertCreated();
+        $recordedAt = $response->json('data.recorded_at');
+        $this->assertStringStartsWith('2026-12-17T10:00:00', $recordedAt);
+        $this->assertStringEndsWith('+07:00', $recordedAt);
     }
 
-    public function test_distance_cm_dikonversi_jadi_height_cm(): void
+    public function test_timestamp_kosong_diisi_waktu_wib_sekarang(): void
     {
-        $payload = $this->valid;
-        unset($payload['height_cm']);
+        $response = $this->postJson('/api/v1/monitoring/anorganic', [
+            'waste_type' => 'kertas',
+            'weight_kg' => 1.5,
+            'location' => 'Bank Sampah RW 05',
+            'operator_name' => 'Dina',
+        ]);
 
-        $this->kirim([...$payload, 'distance_cm' => 30])
-            ->assertCreated()
-            ->assertJsonPath('data.height_cm', 50)
-            ->assertJsonPath('data.capacity_percent', 62.5);
+        $response->assertCreated();
+        $this->assertStringEndsWith('+07:00', $response->json('data.recorded_at'));
+    }
+
+    public function test_dua_input_manual_tersimpan_berurutan_tanpa_menimpa(): void
+    {
+        $this->postJson('/api/v1/monitoring/anorganic', [
+            'waste_type' => 'plastik',
+            'weight_kg' => 2.5,
+            'location' => 'Bank Sampah RW 01',
+            'operator_name' => 'Budi',
+        ])->assertCreated();
+
+        $this->postJson('/api/v1/monitoring/anorganic', [
+            'waste_type' => 'kertas',
+            'weight_kg' => 3.5,
+            'location' => 'Bank Sampah RW 01',
+            'operator_name' => 'Budi',
+        ])->assertCreated();
+
+        $all = app(AnorganicReadingStore::class)->all();
+        $this->assertCount(2, $all);
+        $this->assertSame('kertas', $all[0]['waste_type']);
+        $this->assertSame('plastik', $all[1]['waste_type']);
     }
 
     public function test_data_ditolak_tidak_tersimpan(): void
     {
-        $this->kirim([...$this->valid, 'weight_kg' => 900])->assertUnprocessable();
+        $this->postJson('/api/v1/monitoring/anorganic', [
+            'waste_type' => 'plastik',
+            'weight_kg' => -2,
+            'location' => 'Bank Sampah RW 01',
+            'operator_name' => 'Budi',
+        ])->assertUnprocessable();
 
-        $this->getJson('/api/anorganic/latest')->assertOk()->assertJsonCount(0, 'devices');
+        $this->assertSame([], app(AnorganicReadingStore::class)->all());
     }
 }

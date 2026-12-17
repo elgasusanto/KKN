@@ -6,27 +6,24 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\StoreAnorganicReadingRequest;
 use App\Services\AnorganicReadingProcessor;
 use App\Services\AnorganicReadingStore;
+use Illuminate\Http\JsonResponse;
 
 class AnorganicController extends Controller
 {
     public function __construct(
-        private AnorganicReadingStore $store,
-        private AnorganicReadingProcessor $processor,
+        private readonly AnorganicReadingProcessor $processor,
+        private readonly AnorganicReadingStore $store,
     ) {}
 
-    public function storeFromIot(StoreAnorganicReadingRequest $request)
+    public function store(StoreAnorganicReadingRequest $request): JsonResponse
     {
-        $reading = $this->store->save([
-            ...$this->processor->process($request->validated()),
-            'input_source' => 'iot',
-            'created_by' => null,
-        ]);
+        $processed = $this->processor->process($request->validated());
+        $saved = $this->store->save($processed);
 
-        return response()->json(['message' => 'Data sensor diterima', 'data' => $reading], 201);
-    }
-
-    public function latest()
-    {
-        return response()->json(['devices' => $this->store->latest()]);
+        return response()->json([
+            'status' => 'success',
+            'message' => 'Data sampah anorganik manual berhasil dicatat.',
+            'data' => $saved,
+        ], 201);
     }
 }
