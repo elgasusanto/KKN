@@ -1,30 +1,43 @@
+
 import logging
 from datetime import datetime
-from app.config import MAX_MEMORY_RECORDS
-from app.sanitizer import sanitize_reading
-from app.thingspeak_worker import fetch_all_channels
+
+import httpx
+
+from app.config import CHANNELS, HTTP_TIMEOUT, MAX_MEMORY_RECORDS
+from app.sanitizer import (
+    sanitize_reading,
+    sanitize_compost,
+    sanitize_scale,
+)
+from app.thingspeak_worker import fetch_all_channels, fetch_channel
 
 logger = logging.getLogger(__name__)
 
-# Temporary process-memory store for development only.
-# It is cleared when the service restarts and is NOT permanent database storage.
 telemetry_records: list[dict] = []
+compost_records: list[dict] = []
+scale_records: list[dict] = []
+
 processed_entries: set[tuple[str, int]] = set()
 
 node_status = {
-    "NODE_01": {"status": "NOT_SYNCED", "last_sync": None, "error": None},
-    "NODE_02": {"status": "NOT_SYNCED", "last_sync": None, "error": None},
-    "NODE_03": {"status": "NOT_SYNCED", "last_sync": None, "error": None},
+    f"NODE_0{i}": {
+        "status": "NOT_SYNCED",
+        "last_sync": None,
+        "error": None,
+    }
+    for i in range(1, 5)
 }
 
-async def sync_thingspeak() -> dict:
-    results = await fetch_all_channels()
+
+def process_results(results: list[dict]) -> dict:
     inserted = 0
     invalid = 0
 
     for result in results:
         device_id = result["device_id"]
         state = node_status[device_id]
+
         state["last_sync"] = datetime.now().astimezone().isoformat()
 
         if not result["success"]:
@@ -39,26 +52,72 @@ async def sync_thingspeak() -> dict:
             try:
                 entry_id = int(feed["entry_id"])
                 key = (device_id, entry_id)
+
                 if key in processed_entries:
                     continue
 
-                reading = sanitize_reading(device_id, feed)
-                telemetry_records.append(reading.model_dump(mode="json"))
+                if device_id in ("NODE_01", "NODE_03"):
+                    reading = sanitize_reading(device_id, feed)
+                    telemetry_records.append(
+                        reading.model_dump(mode="json")
+                    )
+
+                elif device_id == "NODE_02":
+                    reading = sanitize_compost(device_id, feed)
+                    compost_records.append(
+                        reading.model_dump(mode="json")
+                    )
+
+                elif device_id == "NODE_04":
+                    reading = sanitize_scale(device_id, feed)
+                    scale_records.append(
+                        reading.model_dump(mode="json")
+                    )
+
                 processed_entries.add(key)
                 inserted += 1
+
             except (KeyError, TypeError, ValueError) as exc:
                 invalid += 1
-                logger.warning("Skipping invalid feed from %s: %s", device_id, exc)
+                logger.warning(
+                    "Skipping invalid feed from %s: %s",
+                    device_id,
+                    exc,
+                )
 
-    # Bound development memory usage. Keep dedup keys for the current process
-    # so older entries aren't re-added on the next poll.
-    if len(telemetry_records) > MAX_MEMORY_RECORDS:
-        del telemetry_records[:-MAX_MEMORY_RECORDS]
+    for records in (
+        telemetry_records,
+        compost_records,
+        scale_records,
+    ):
+        if len(records) > MAX_MEMORY_RECORDS:
+            del records[:-MAX_MEMORY_RECORDS]
 
     return {
         "message": "ThingSpeak synchronization completed",
         "inserted": inserted,
         "invalid": invalid,
-        "total_records_in_memory": len(telemetry_records),
+        "total_records_in_memory": (
+            len(telemetry_records)
+            + len(compost_records)
+            + len(scale_records)
+        ),
+        "data": {
+            "organic": telemetry_records,
+            "compost": compost_records,
+            "scale": scale_records,
+        },
         "nodes": node_status,
     }
+
+
+async def sync_channel(channel) -> dict:
+    async with httpx.AsyncClient(timeout=HTTP_TIMEOUT) as client:
+        result = await fetch_channel(client, channel)
+
+    return process_results([result])
+
+
+async def sync_thingspeak() -> dict:
+    results = await fetch_all_channels()
+    return process_results(results)
