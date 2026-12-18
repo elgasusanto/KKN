@@ -1,4 +1,5 @@
 import asyncio
+from datetime import datetime
 from types import SimpleNamespace
 
 import pytest
@@ -9,10 +10,10 @@ from app import processor as p
 class FakeReading:
     def __init__(self, data):
         self._d = data
+        self.recorded_at = datetime.now().astimezone()
 
     def model_dump(self, mode="json"):
         return self._d
-
 
 def ok_result(device_id, entry_id=1):
     return {"device_id": device_id, "channel_id": "1", "success": True,

@@ -51,6 +51,8 @@ async def lifespan(app: FastAPI):
             replace_existing=True,
         )
 
+    # Ambil data sekali saat service mulai agar status node tidak menunggu interval pertama.
+    await sync_thingspeak()
     scheduler.start()
 
     yield
@@ -62,9 +64,43 @@ async def lifespan(app: FastAPI):
 app = FastAPI(
     title="KKN Tematik RESIK - IoT Service",
     description="ThingSpeak polling service for Task 3.02",
-    version="0.3.0",
+    version="0.4.0",
     lifespan=lifespan,
 )
+
+
+def get_device_data_health(channel, now: datetime | None = None) -> dict:
+    """Menilai aktivitas perangkat dari waktu feed, bukan waktu polling."""
+    state = node_status[channel.device_id]
+    last_data_at = state.get("last_data_at")
+
+    if not last_data_at:
+        return {
+            "status": "INACTIVE",
+            "last_data_at": None,
+            "data_age_seconds": None,
+            "stale_after_seconds": channel.polling_interval * 2,
+        }
+
+    try:
+        recorded_at = datetime.fromisoformat(last_data_at)
+        current_time = now or datetime.now().astimezone()
+        age_seconds = max(0, (current_time - recorded_at).total_seconds())
+    except (TypeError, ValueError):
+        return {
+            "status": "INACTIVE",
+            "last_data_at": last_data_at,
+            "data_age_seconds": None,
+            "stale_after_seconds": channel.polling_interval * 2,
+        }
+
+    stale_after = channel.polling_interval * 2
+    return {
+        "status": "ACTIVE" if age_seconds <= stale_after else "INACTIVE",
+        "last_data_at": last_data_at,
+        "data_age_seconds": round(age_seconds),
+        "stale_after_seconds": stale_after,
+    }
 
 
 @app.get("/")
@@ -78,18 +114,61 @@ async def root():
 
 @app.get("/health")
 async def health():
+    """Ringkasan kondisi service, database, dan koneksi setiap channel."""
+    configured_nodes = {}
+    for channel in CHANNELS:
+        state = node_status[channel.device_id]
+        data_health = get_device_data_health(channel)
+        configured_nodes[channel.device_id] = {
+            "channel_id": channel.channel_id,
+            "connection": state["status"],
+            "last_sync": state["last_sync"],
+            "last_data_at": data_health["last_data_at"],
+            "data_status": data_health["status"],
+            "data_age_seconds": data_health["data_age_seconds"],
+            "stale_after_seconds": data_health["stale_after_seconds"],
+            "error": state["error"],
+            "polling_interval_seconds": channel.polling_interval,
+            "read_api_key_configured": bool(channel.read_api_key),
+        }
+
+    connected = all(
+        item["connection"] == "CONNECTED"
+        for item in configured_nodes.values()
+    )
     return {
-        "status": "healthy",
+        "status": "healthy" if connected else "degraded",
         "timestamp": datetime.now(timezone.utc).isoformat(),
-        "nodes": node_status,
+        "database": {
+            "status": "not_configured",
+            "type": None,
+            "message": "Jenis database belum dikonfirmasi; data sementara disimpan di memory.",
+        },
+        "thingspeak": {
+            "status": "connected" if connected else "degraded",
+            "nodes": configured_nodes,
+        },
     }
 
 
 @app.get("/telemetry/latest")
 async def latest_telemetry():
+    """Data telemetry terbaru beserta status aktif seluruh node."""
+    nodes = {}
+    for channel in CHANNELS:
+        state = node_status[channel.device_id]
+        data_health = get_device_data_health(channel)
+        nodes[channel.device_id] = {
+            **data_health,
+            "connection": state["status"],
+            "last_sync": state["last_sync"],
+            "channel_id": channel.channel_id,
+        }
+
     return {
         "total": len(telemetry_records),
         "storage": "in-memory (temporary; resets on restart)",
+        "nodes": nodes,
         "data": telemetry_records,
     }
 

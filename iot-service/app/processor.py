@@ -1,3 +1,4 @@
+
 import asyncio
 import logging
 from datetime import datetime
@@ -34,6 +35,7 @@ def _new_node_state() -> dict:
         "last_success": None,          # [3.02]
         "last_error_at": None,         # [3.02]
         "consecutive_failures": 0,     # [3.02]
+        "last_data_at": None,
         "error": None,
     }
 
@@ -77,27 +79,33 @@ def process_results(results: list[dict]) -> dict:
                 entry_id = int(feed["entry_id"])
                 key = (device_id, entry_id)
 
+                # Sanitasi dilakukan sebelum deduplikasi agar timestamp data
+                # terakhir tetap bisa diperbarui saat feed yang sama dipolling ulang.
+                if device_id in ("NODE_01", "NODE_03"):
+                    reading = sanitize_reading(device_id, feed)
+                    target_records = telemetry_records
+                elif device_id == "NODE_02":
+                    reading = sanitize_compost(device_id, feed)
+                    target_records = compost_records
+                elif device_id == "NODE_04":
+                    reading = sanitize_scale(device_id, feed)
+                    target_records = scale_records
+                else:
+                    continue
+
+                recorded_at = reading.recorded_at
+                previous_data_at = state.get("last_data_at")
+                if previous_data_at is None:
+                    state["last_data_at"] = recorded_at.isoformat()
+                else:
+                    previous_dt = datetime.fromisoformat(previous_data_at)
+                    if recorded_at > previous_dt:
+                        state["last_data_at"] = recorded_at.isoformat()
+
                 if key in processed_entries:
                     continue
 
-                if device_id in ("NODE_01", "NODE_03"):
-                    reading = sanitize_reading(device_id, feed)
-                    telemetry_records.append(
-                        reading.model_dump(mode="json")
-                    )
-
-                elif device_id == "NODE_02":
-                    reading = sanitize_compost(device_id, feed)
-                    compost_records.append(
-                        reading.model_dump(mode="json")
-                    )
-
-                elif device_id == "NODE_04":
-                    reading = sanitize_scale(device_id, feed)
-                    scale_records.append(
-                        reading.model_dump(mode="json")
-                    )
-
+                target_records.append(reading.model_dump(mode="json"))
                 processed_entries.add(key)
                 inserted += 1
 
