@@ -3,15 +3,29 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\StoreAnorganicReadingRequest;
+use App\Services\AnorganicReadingStore;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\Rule;
 
 class DashboardMonitoringController extends Controller
 {
+    public function __construct(
+        private readonly AnorganicReadingStore $anorganicStore,
+    ) {}
+
     public function summary(): JsonResponse
     {
+        $anorganicRecords = $this->anorganicStore->all();
+
         return response()->json([
             'status' => 'success',
+            'meta' => [
+                'anorganic_total_records' => count($anorganicRecords),
+                'anorganic_total_weight_kg' => $this->anorganicStore->totalWeightKg($anorganicRecords),
+            ],
             'data' => [
                 'organic' => [
                     'device_code' => 'TMP-BILIK-02',
@@ -30,23 +44,7 @@ class DashboardMonitoringController extends Controller
                     'input_source' => 'iot',
                     'created_by' => null,
                 ],
-                'anorganic' => [
-                    'device_code' => 'ANORG-BILIK-01',
-                    'category' => 'anorganic',
-                    'weight_kg' => 28.0,
-                    'height_cm' => 41.5,
-                    'capacity_percent' => 52,
-                    'location_name' => 'Bank Sampah Melati',
-                    'neighborhood_unit' => 'RW 03 / RT 01',
-                    'recorded_at' => now()->subMinutes(3)->toIso8601ZuluString(),
-                    'extra_data' => [
-                        'temp_c' => 31.2,
-                        'moisture_pct' => 22.0,
-                        'gas_ppm' => 45,
-                    ],
-                    'input_source' => 'iot',
-                    'created_by' => null,
-                ],
+                'anorganic' => $anorganicRecords[0] ?? null,
             ],
         ]);
     }
@@ -146,92 +144,55 @@ class DashboardMonitoringController extends Controller
 
     public function anorganicLatest(): JsonResponse
     {
-        return response()->json([
+        $latest = $this->anorganicStore->latest();
+
+        $payload = [
             'status' => 'success',
-            'data' => [
-                'device_code' => 'ANORG-BILIK-01',
-                'category' => 'anorganic',
-                'weight_kg' => 28.0,
-                'height_cm' => 41.5,
-                'capacity_percent' => 52,
-                'location_name' => 'Bank Sampah Melati',
-                'neighborhood_unit' => 'RW 03 / RT 01',
-                'recorded_at' => now()->subMinutes(3)->toIso8601ZuluString(),
-                'extra_data' => [
-                    'temp_c' => 31.2,
-                    'moisture_pct' => 22.0,
-                    'gas_ppm' => 45,
-                ],
-                'input_source' => 'iot',
-                'created_by' => null,
-            ],
-        ]);
+            'data' => $latest,
+        ];
+
+        if ($latest === null) {
+            $payload['message'] = 'Belum ada data sampah anorganik manual.';
+        }
+
+        return response()->json($payload);
     }
 
     public function anorganicHistory(Request $request): JsonResponse
     {
-        $history = [
-            [
-                'id' => 1,
-                'device_code' => 'ANORG-BILIK-01',
-                'category' => 'anorganic',
-                'weight_kg' => 12.5,
-                'height_cm' => 19.2,
-                'capacity_percent' => 24,
-                'location_name' => 'Bank Sampah Melati',
-                'neighborhood_unit' => 'RW 03 / RT 01',
-                'recorded_at' => now()->subHours(4)->toIso8601ZuluString(),
-                'extra_data' => [
-                    'temp_c' => 29.8,
-                    'moisture_pct' => 20.5,
-                    'gas_ppm' => 38,
-                ],
-                'input_source' => 'iot',
-                'created_by' => null,
-            ],
-            [
-                'id' => 2,
-                'device_code' => 'ANORG-BILIK-02',
-                'category' => 'anorganic',
-                'weight_kg' => 20.1,
-                'height_cm' => 30.4,
-                'capacity_percent' => 38,
-                'location_name' => 'Drop Point Taman Kota',
-                'neighborhood_unit' => 'RW 04 / RT 02',
-                'recorded_at' => now()->subHours(2)->toIso8601ZuluString(),
-                'extra_data' => [
-                    'temp_c' => 30.5,
-                    'moisture_pct' => 21.0,
-                    'gas_ppm' => 42,
-                ],
-                'input_source' => 'iot',
-                'created_by' => null,
-            ],
-            [
-                'id' => 3,
-                'device_code' => 'ANORG-BILIK-01',
-                'category' => 'anorganic',
-                'weight_kg' => 28.0,
-                'height_cm' => 41.5,
-                'capacity_percent' => 52,
-                'location_name' => 'Bank Sampah Melati',
-                'neighborhood_unit' => 'RW 03 / RT 01',
-                'recorded_at' => now()->subMinutes(3)->toIso8601ZuluString(),
-                'extra_data' => [
-                    'temp_c' => 31.2,
-                    'moisture_pct' => 22.0,
-                    'gas_ppm' => 45,
-                ],
-                'input_source' => 'iot',
-                'created_by' => null,
-            ],
+        $rawCategory = $request->query('category');
+        $input = [
+            'category' => is_string($rawCategory) ? strtolower(trim($rawCategory)) : $rawCategory,
+            'start_date' => $request->query('start_date'),
+            'end_date' => $request->query('end_date'),
         ];
+
+        $validator = Validator::make($input, [
+            'category' => ['nullable', 'string', Rule::in(StoreAnorganicReadingRequest::ALLOWED_CATEGORIES)],
+            'start_date' => ['nullable', 'date_format:Y-m-d'],
+            'end_date' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:start_date'],
+        ]);
+
+        if ($validator->fails()) {
+            return response()->json([
+                'message' => 'Parameter filter tidak valid.',
+                'errors' => $validator->errors(),
+            ], 422);
+        }
+
+        $validated = $validator->validated();
+        $history = $this->anorganicStore->filter(
+            $validated['category'] ?? null,
+            $validated['start_date'] ?? null,
+            $validated['end_date'] ?? null,
+        );
 
         return response()->json([
             'status' => 'success',
             'meta' => [
                 'category' => 'anorganic',
                 'total' => count($history),
+                'total_weight_kg' => $this->anorganicStore->totalWeightKg($history),
             ],
             'data' => $history,
         ]);
