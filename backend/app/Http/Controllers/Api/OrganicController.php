@@ -16,13 +16,16 @@ class OrganicController extends Controller
 
     public function storeFromIot(StoreOrganicReadingRequest $request)
     {
-        $reading = $this->store->save([
+        $result = $this->store->save([
             ...$this->processor->process($request->validated()),
             'input_source' => 'iot',
             'created_by' => null,
         ]);
 
-        return response()->json(['message' => 'Data sensor diterima', 'data' => $reading], 201);
+        return response()->json([
+            'message' => $result['duplicate'] ? 'Data sensor sebelumnya sudah diterima' : 'Data sensor diterima',
+            'data' => $result['reading'],
+        ], $result['duplicate'] ? 200 : 201);
     }
 
     public function latest()
