@@ -125,6 +125,7 @@ Di lokasi KKN terdapat **Tempat Penampungan** berupa bak komposter permanen bers
 ```json
 {
   "device_code": "TMP-BILIK-02",
+  "external_entry_id": 12345,
   "weight_kg": 42.5,
   "height_cm": 58.0,
   "extra_data": {
@@ -133,6 +134,7 @@ Di lokasi KKN terdapat **Tempat Penampungan** berupa bak komposter permanen bers
   }
 }
 ```
+`external_entry_id` bersifat opsional dan berisi ID entri sumber (misalnya `entry_id` ThingSpeak). Jika dikirim, entri dengan kombinasi perangkat dan ID sumber yang sama tidak diproses ulang.
 
 #### 2. Input Data Manual oleh Admin/Petugas (`POST /api/organic/manual`)
 * **Akses:** Wajib terautentikasi (`Bearer Token` / Laravel Sanctum Session) dengan role `admin` atau `petugas`.

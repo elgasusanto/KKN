@@ -61,6 +61,7 @@ class StoreOrganicReadingRequest extends FormRequest
             ],
             'weight_kg' => ['required', 'numeric', "between:0,{$maxWeight}"],
             'height_cm' => ['required', 'numeric', "between:0,{$maxHeight}"],
+            'external_entry_id' => ['nullable', 'integer', 'min:1'],
             'recorded_at' => [
                 'bail', 'nullable', 'string',
                 'regex:/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:\d{2})?$/',

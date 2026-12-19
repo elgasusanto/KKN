@@ -22,6 +22,7 @@ class OrganicReadingProcessor
 
         return [
             'device_code' => $valid['device_code'],
+            ...(isset($valid['external_entry_id']) ? ['external_entry_id' => $valid['external_entry_id']] : []),
             'weight_kg' => round((float) $valid['weight_kg'], 2),
             'height_cm' => $height,
             'capacity_percent' => min(100, round($height / $device['max_height_cm'] * 100, 2)),

@@ -23,6 +23,36 @@ class OrganicApiTest extends TestCase
             ->assertJsonPath('devices.0.device_code', 'TMP-BILIK-02');
     }
 
+    public function test_entry_yang_sama_dari_perangkat_yang_sama_tidak_disimpan_dua_kali(): void
+    {
+        $payload = [...$this->data, 'external_entry_id' => 12345];
+
+        $this->postJson('/api/iot/organic', $payload, ['X-API-Key' => 'kunci-tes'])
+            ->assertCreated();
+        $this->postJson('/api/iot/organic', [...$payload, 'weight_kg' => 25], ['X-API-Key' => 'kunci-tes'])
+            ->assertOk()
+            ->assertJsonPath('message', 'Data sensor sebelumnya sudah diterima')
+            ->assertJsonPath('data.weight_kg', 42.5);
+
+        $this->getJson('/api/organic/latest')
+            ->assertOk()
+            ->assertJsonCount(1, 'devices')
+            ->assertJsonPath('devices.0.weight_kg', 42.5);
+    }
+
+    public function test_entry_yang_sama_dari_perangkat_berbeda_tetap_disimpan(): void
+    {
+        $this->postJson('/api/iot/organic', [...$this->data, 'external_entry_id' => 12345], ['X-API-Key' => 'kunci-tes'])
+            ->assertCreated();
+        $this->postJson('/api/iot/organic', [
+            ...$this->data,
+            'device_code' => 'WRG-TITIK-01',
+            'external_entry_id' => 12345,
+        ], ['X-API-Key' => 'kunci-tes'])->assertCreated();
+
+        $this->getJson('/api/organic/latest')->assertOk()->assertJsonCount(2, 'devices');
+    }
+
     public function test_api_key_salah_ditolak(): void
     {
         $this->postJson('/api/iot/organic', $this->data, ['X-API-Key' => 'salah'])->assertUnauthorized();
