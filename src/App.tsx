@@ -13,6 +13,9 @@ import { PwaPrompts } from './pwa/PwaPrompts';
 // The Tren page (tabs + RT/RW analysis) is loaded on demand.
 const TrenPage = lazy(() => import('./pages/TrenPage').then((mod) => ({ default: mod.TrenPage })));
 
+// The map page (Leaflet) is loaded on demand so other pages don't carry the map bundle.
+const PetaPage = lazy(() => import('./pages/PetaPage').then((mod) => ({ default: mod.PetaPage })));
+
 // Code-split the Three.js 3D homepage so /dashboard, /anorganik, /login, and /petugas load ZERO WebGL bundle!
 const HomePage = lazy(() =>
   import('./pages/HomePage').then((mod) => ({ default: mod.HomePage }))
@@ -49,6 +52,14 @@ export const App: React.FC = () => {
                 element={
                   <Suspense fallback={<div className="min-h-screen bg-[#F2F6F2]" />}>
                     <TrenPage />
+                  </Suspense>
+                }
+              />
+              <Route
+                path="/peta"
+                element={
+                  <Suspense fallback={<div className="min-h-screen bg-[#F2F6F2]" />}>
+                    <PetaPage />
                   </Suspense>
                 }
               />
