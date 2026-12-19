@@ -7,6 +7,7 @@ import {
   LayoutDashboard,
   Lock,
   LogOut,
+  MapPin,
   Menu,
   Pause,
   Play,
@@ -24,6 +25,7 @@ const NAV_ITEMS = [
   { to: '/dashboard', label: 'Organik 2D', icon: LayoutDashboard },
   { to: '/anorganik', label: 'Anorganik', icon: Recycle },
   { to: '/tren', label: 'Tren', icon: TrendingUp },
+  { to: '/peta', label: 'Peta', icon: MapPin },
   { to: '/petugas', label: 'Input Petugas', icon: ClipboardEdit }
 ];
 
