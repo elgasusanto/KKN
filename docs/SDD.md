@@ -281,7 +281,7 @@ erDiagram
         varchar device_code UK "NODE_01 .. NODE_04"
         varchar name
         enum type "organic_bin | compost | scale"
-        bigint location_id FK
+        bigint location_id FK "nullable sampai dikonfirmasi Elektro"
         varchar thingspeak_channel_id "nullable"
         decimal max_height_cm "nullable, untuk organic_bin"
         decimal max_weight_kg "nullable"
@@ -298,7 +298,8 @@ erDiagram
         decimal distance_cm "nullable"
         decimal height_cm "nullable"
         decimal fill_percent "nullable"
-        varchar status "KOSONG, PENUH, GANGGUAN, ..."
+        varchar status "nullable: KOSONG, PENUH, GANGGUAN, ..."
+        json extra_data "nullable: temp_c, moisture_pct, gas_ppm"
         enum input_source "iot | manual"
         bigint created_by FK "nullable"
         varchar notes "nullable"
@@ -319,7 +320,8 @@ erDiagram
 
     inorganic_records {
         bigint id PK
-        bigint location_id FK
+        bigint location_id FK "nullable"
+        varchar location_name "nama lokasi dari form petugas"
         bigint device_id FK "nullable, NODE_04 bila dari timbangan"
         bigint external_entry_id "nullable"
         enum category "plastik | kertas | logam | kaca"
@@ -353,10 +355,10 @@ erDiagram
 
 | Kolom | Merujuk ke | Saat data induk dihapus |
 | :--- | :--- | :--- |
-| `devices.location_id` | `locations.id` | `RESTRICT` (lokasi berperangkat tidak boleh dihapus) |
+| `devices.location_id` (boleh kosong sampai lokasi node dikonfirmasi) | `locations.id` | `RESTRICT` (lokasi berperangkat tidak boleh dihapus) |
 | `organic_readings.device_id` | `devices.id` | `RESTRICT` (riwayat tidak ikut terhapus) |
 | `compost_readings.device_id` | `devices.id` | `RESTRICT` |
-| `inorganic_records.location_id` | `locations.id` | `RESTRICT` |
+| `inorganic_records.location_id` (boleh kosong; form petugas mengisi `location_name`) | `locations.id` | `RESTRICT` |
 | `inorganic_records.device_id` | `devices.id` | `SET NULL` |
 | `organic_readings.created_by`, `inorganic_records.created_by` | `users.id` | `SET NULL` |
 
@@ -372,6 +374,7 @@ Perangkat yang tidak dipakai lagi dinonaktifkan dengan `is_active = false`, buka
 * Bila sensor jarak gagal, `distance_cm` dan `fill_percent` disimpan `NULL` dengan `status = 'GANGGUAN'`. Baris tetap disimpan agar gangguan terlihat di riwayat.
 * `recorded_at` disimpan dalam UTC; tampilan memakai WIB (`Asia/Jakarta`).
 * `input_source = 'iot'` selalu `created_by = NULL`; `input_source = 'manual'` selalu terisi `created_by`.
+* Tong organik wajib punya `max_height_cm`. Bila kosong, data dari tong tersebut ditolak (422) karena kapasitas (%) tidak bisa dihitung.
 
 ### 6.4 Data Awal Lokasi (Seeder)
 
@@ -416,7 +419,7 @@ sequenceDiagram
         IOT->>IOT: Sanitasi + abaikan entry_id lama
         IOT->>API: POST /api/iot/... (X-API-Key, external_entry_id)
         API->>DB: INSERT pembacaan (input_source='iot')
-        API-->>IOT: 201 Created / 409 sudah ada
+        API-->>IOT: 201 Created / 200 sudah tercatat
     end
 
     PTG->>API: POST /api/login (email, password)

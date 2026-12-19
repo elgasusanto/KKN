@@ -26,10 +26,9 @@ void main() {
     );
   });
 
-  test('nama bilik dari kode perangkat', () {
-    expect(bilikName('TMP-BILIK-02'), 'Bilik #2 · Blok A');
-    expect(bilikName('TMP-BILIK-11'), 'Bilik #11 · Blok B');
-    expect(isPenampunganDevice('TMP-BILIK-01'), isTrue);
-    expect(isPenampunganDevice('WRG-TITIK-01'), isFalse);
+  test('label perangkat dari nama dan kode', () {
+    expect(deviceLabel('NODE_01', 'Tong Sampah Organik 1'),
+        'Tong Sampah Organik 1 · NODE_01');
+    expect(deviceLabel('NODE_03', null), 'NODE_03');
   });
 }

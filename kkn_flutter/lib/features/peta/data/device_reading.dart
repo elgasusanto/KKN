@@ -4,6 +4,7 @@ import '../../../models/organic_model.dart';
 class DeviceReading {
   const DeviceReading({
     required this.deviceCode,
+    this.name,
     required this.weightKg,
     required this.heightCm,
     required this.capacityPercent,
@@ -11,6 +12,7 @@ class DeviceReading {
   });
 
   final String deviceCode;
+  final String? name;
   final double weightKg;
   final double heightCm;
   final double capacityPercent;
@@ -19,6 +21,7 @@ class DeviceReading {
   factory DeviceReading.fromOrganicMonitoring(OrganicMonitoring device) {
     return DeviceReading(
       deviceCode: device.deviceCode,
+      name: device.name,
       weightKg: device.weightKg,
       heightCm: device.heightCm,
       capacityPercent: device.capacityPercent,

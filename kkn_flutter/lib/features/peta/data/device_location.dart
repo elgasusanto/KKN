@@ -51,7 +51,7 @@ double dmsToDecimal(
 /// Titik lokasi pengelolaan sampah di Kelurahan Gempolsari (survei Tim KKN).
 ///
 /// Bilik komposter dan titik warga belum punya koordinat masing-masing,
-/// jadi data 12 bilik ditampilkan lewat titik [SiteKind.organik].
+/// jadi data tong organik ditampilkan lewat titik [SiteKind.organik].
 class SiteRegistry {
   SiteRegistry._();
 
@@ -112,13 +112,7 @@ class SiteRegistry {
   static const double initialZoom = 15;
 }
 
-/// Kode perangkat bilik komposter, mis. `TMP-BILIK-02`.
-bool isPenampunganDevice(String deviceCode) =>
-    deviceCode.startsWith('TMP-BILIK-');
-
-/// Nama tampilan bilik: `TMP-BILIK-02` -> `Bilik #2 · Blok A`.
-String bilikName(String deviceCode) {
-  final number = int.tryParse(deviceCode.split('-').last);
-  if (number == null) return deviceCode;
-  return 'Bilik #$number · Blok ${number <= 6 ? 'A' : 'B'}';
-}
+/// Nama tampilan perangkat: nama dari API bila ada, mis.
+/// `Tong Sampah Organik 1 · NODE_01`; bila tidak ada, kode perangkatnya saja.
+String deviceLabel(String deviceCode, String? name) =>
+    name == null ? deviceCode : '$name · $deviceCode';

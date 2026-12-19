@@ -54,8 +54,8 @@ class _PetaScreenState extends State<PetaScreen> {
   @override
   Widget build(BuildContext context) {
     final provider = context.watch<MonitoringProvider>();
+    // /api/organic/latest hanya berisi tong organik (SDD 6.1 `devices`).
     final bilik = provider.organicDevices
-        .where((d) => isPenampunganDevice(d.deviceCode))
         .map(DeviceReading.fromOrganicMonitoring)
         .toList()
       ..sort((a, b) => a.deviceCode.compareTo(b.deviceCode));
@@ -401,7 +401,7 @@ class _SiteSheet extends StatelessWidget {
     if (bilik.isEmpty) {
       return [
         Text(
-          'Belum ada data bilik dari server.',
+          'Belum ada data tong organik dari server.',
           style: t.bodySmall?.copyWith(color: cs.onSurfaceVariant),
         ),
       ];
@@ -419,7 +419,7 @@ class _SiteSheet extends StatelessWidget {
         TextSpan(
           children: [
             TextSpan(
-                text: '${bilik.length} bilik · rata-rata ', style: t.bodySmall),
+                text: '${bilik.length} tong · rata-rata ', style: t.bodySmall),
             TextSpan(
               text: '${average.round()} %',
               style: t.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
@@ -448,7 +448,7 @@ class _SiteSheet extends StatelessWidget {
               dense: true,
               contentPadding: const EdgeInsets.only(right: 8),
               title: Text(
-                bilikName(b.deviceCode),
+                deviceLabel(b.deviceCode, b.name),
                 style: const TextStyle(fontWeight: FontWeight.w600),
               ),
               subtitle: Text(
