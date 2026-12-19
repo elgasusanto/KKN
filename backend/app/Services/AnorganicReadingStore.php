@@ -2,40 +2,45 @@
 
 namespace App\Services;
 
-use Illuminate\Support\Facades\Cache;
+use App\Models\InorganicRecord;
+use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Builder;
 
+// Penyimpanan catatan anorganik di tabel `inorganic_records` (SDD 6.1).
 class AnorganicReadingStore
 {
-    private const CACHE_KEY = 'anorganic_manual_records';
-
-    private const MAX_RECORDS = 100;
+    private const TIMEZONE = 'Asia/Jakarta';
 
     /**
-     * @param  array<string, mixed>  $record
+     * @param  array<string, mixed>  $record  hasil AnorganicReadingProcessor
      * @return array<string, mixed>
      */
     public function save(array $record): array
     {
-        $records = $this->all();
-        array_unshift($records, $record);
+        $model = InorganicRecord::create([
+            'location_name' => $record['location_name'],
+            'category' => $record['category'],
+            'weight_kg' => $record['weight_kg'],
+            'input_source' => $record['input_source'] ?? 'manual',
+            'created_by' => $record['created_by'] ?? null,
+            'operator_name' => $record['recorded_by'] ?? null,
+            'notes' => $record['notes'] ?? null,
+            'recorded_date' => $record['recorded_date'],
+            // Kolom timestamp tidak menyimpan zona waktu: simpan selalu dalam UTC.
+            'recorded_at' => CarbonImmutable::parse((string) $record['recorded_at'])->utc(),
+        ]);
 
-        if (count($records) > self::MAX_RECORDS) {
-            $records = array_slice($records, 0, self::MAX_RECORDS);
-        }
-
-        Cache::forever(self::CACHE_KEY, $records);
-
-        return $record;
+        return $this->format($model->fresh());
     }
 
     /**
+     * Semua catatan, terbaru disimpan lebih dulu.
+     *
      * @return array<int, array<string, mixed>>
      */
     public function all(): array
     {
-        $records = Cache::get(self::CACHE_KEY, []);
-
-        return is_array($records) ? array_values($records) : [];
+        return $this->filter();
     }
 
     /**
@@ -43,30 +48,15 @@ class AnorganicReadingStore
      */
     public function filter(?string $category = null, ?string $startDate = null, ?string $endDate = null): array
     {
-        $normalizedCategory = $category !== null ? strtolower(trim($category)) : null;
+        $category = $category !== null ? strtolower(trim($category)) : null;
 
-        return array_values(array_filter(
-            $this->all(),
-            function (array $record) use ($normalizedCategory, $startDate, $endDate): bool {
-                if ($normalizedCategory !== null && $normalizedCategory !== '') {
-                    if (($record['category'] ?? null) !== $normalizedCategory) {
-                        return false;
-                    }
-                }
-
-                $recordedDate = (string) ($record['recorded_date'] ?? '');
-
-                if ($startDate !== null && $startDate !== '' && $recordedDate < $startDate) {
-                    return false;
-                }
-
-                if ($endDate !== null && $endDate !== '' && $recordedDate > $endDate) {
-                    return false;
-                }
-
-                return true;
-            }
-        ));
+        return $this->newestFirst()
+            ->when($category, fn (Builder $q) => $q->where('category', $category))
+            ->when($startDate, fn (Builder $q) => $q->whereDate('recorded_date', '>=', $startDate))
+            ->when($endDate, fn (Builder $q) => $q->whereDate('recorded_date', '<=', $endDate))
+            ->get()
+            ->map(fn (InorganicRecord $r) => $this->format($r))
+            ->all();
     }
 
     /**
@@ -74,9 +64,9 @@ class AnorganicReadingStore
      */
     public function latest(): ?array
     {
-        $records = $this->all();
+        $record = $this->newestFirst()->first();
 
-        return $records[0] ?? null;
+        return $record ? $this->format($record) : null;
     }
 
     /**
@@ -84,13 +74,34 @@ class AnorganicReadingStore
      */
     public function totalWeightKg(?array $records = null): float
     {
-        $items = $records ?? $this->all();
-        $total = 0.0;
-
-        foreach ($items as $record) {
-            $total += (float) ($record['weight_kg'] ?? 0);
+        if ($records === null) {
+            return round((float) InorganicRecord::sum('weight_kg'), 2);
         }
 
-        return round($total, 2);
+        return round(array_sum(array_map(fn (array $r) => (float) ($r['weight_kg'] ?? 0), $records)), 2);
+    }
+
+    private function newestFirst(): Builder
+    {
+        return InorganicRecord::query()->with('device')->orderByDesc('id');
+    }
+
+    /** Bentuk JSON sama seperti sebelum pindah ke database. */
+    private function format(InorganicRecord $record): array
+    {
+        return [
+            'id' => $record->id,
+            'device_code' => $record->device?->device_code ?? 'MANUAL_BS',
+            'category' => $record->category,
+            'weight_kg' => $record->weight_kg,
+            'location_name' => $record->location_name,
+            'recorded_date' => $record->recorded_date->format('Y-m-d'),
+            'recorded_by' => $record->operator_name,
+            'created_by' => $record->created_by,
+            'notes' => $record->notes,
+            'input_source' => $record->input_source,
+            'recorded_at' => $record->recorded_at->setTimezone(self::TIMEZONE)->toIso8601String(),
+            'created_at' => $record->created_at?->setTimezone(self::TIMEZONE)->toIso8601String(),
+        ];
     }
 }

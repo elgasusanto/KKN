@@ -15,7 +15,10 @@ class DatabaseSeeder extends Seeder
      */
     public function run(): void
     {
-        $this->call(StaffUserSeeder::class);
+        $this->call([
+            StaffUserSeeder::class,
+            DeviceSeeder::class, // menjalankan LocationSeeder lebih dulu
+        ]);
 
         // Akun contoh hanya untuk pengembangan lokal (password bawaan factory: "password").
         if (app()->environment('local')) {

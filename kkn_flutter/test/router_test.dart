@@ -17,7 +17,8 @@ void main() {
           jsonEncode({
             'devices': [
               {
-                'device_code': 'TMP-BILIK-02',
+                'device_code': 'NODE_01',
+                'name': 'Tong Sampah Organik 1',
                 'weight_kg': 42.5,
                 'height_cm': 58.0,
                 'capacity_percent': 72.5,
@@ -41,7 +42,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Monitoring Organik'), findsWidgets);
-    expect(find.text('TMP-BILIK-02'), findsOneWidget);
+    expect(find.text('NODE_01'), findsOneWidget);
     expect(find.textContaining('42,5 kg'), findsOneWidget);
 
     await tester.tap(find.text('Anorganik').last);
@@ -58,7 +59,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('site-organik')));
     await tester.pumpAndSettle();
     expect(find.text('Tempat Penampungan Organik'), findsOneWidget);
-    expect(find.text('Bilik #2 · Blok A'), findsOneWidget);
+    expect(find.text('Tong Sampah Organik 1 · NODE_01'), findsOneWidget);
     expect(find.textContaining('42,5 kg'), findsOneWidget);
 
     // Kembali ke tampilan semua titik, lalu buka Residu (penanda lokasi saja).

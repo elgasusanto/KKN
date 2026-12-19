@@ -4,7 +4,6 @@ namespace App\Services;
 
 use App\Models\User;
 use Carbon\CarbonImmutable;
-use Illuminate\Support\Str;
 
 class AnorganicReadingProcessor
 {
@@ -30,7 +29,6 @@ class AnorganicReadingProcessor
         }
 
         return [
-            'id' => (string) Str::uuid(),
             'device_code' => 'MANUAL_BS',
             'category' => (string) $validated['category'],
             'weight_kg' => round((float) $validated['weight_kg'], 2),
