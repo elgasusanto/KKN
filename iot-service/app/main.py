@@ -1,6 +1,8 @@
-
+import logging
+import os
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
+from logging.handlers import RotatingFileHandler
 
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from fastapi import FastAPI
@@ -14,6 +16,23 @@ from app.processor import (
     compost_records,
     scale_records,
 )
+
+# --- [3.02] Logging: tampil di konsol DAN tersimpan di logs/iot-service.log ---
+os.makedirs("logs", exist_ok=True)
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s | %(levelname)-7s | %(name)s | %(message)s",
+    handlers=[
+        logging.StreamHandler(),
+        RotatingFileHandler(
+            "logs/iot-service.log", maxBytes=1_000_000, backupCount=3, encoding="utf-8"
+        ),
+    ],
+)
+# httpx mencatat URL lengkap (termasuk api_key) pada level INFO -> bungkam agar
+# Read API Key tidak bocor ke file log.
+logging.getLogger("httpx").setLevel(logging.WARNING)
+logging.getLogger("httpcore").setLevel(logging.WARNING)
 
 scheduler = AsyncIOScheduler(timezone="Asia/Jakarta")
 

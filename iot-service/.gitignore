@@ -8,4 +8,4 @@ __pycache__/
 htmlcov/
 .idea/
 .vscode/
-.venv/
+logs/
