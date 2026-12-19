@@ -17,6 +17,9 @@ MAX_RETRIES = getattr(config, "THINGSPEAK_MAX_RETRIES", 2)        # total percob
 BACKOFF_BASE = getattr(config, "THINGSPEAK_BACKOFF_BASE", 1.0)    # jeda: 1s, 2s, ...
 FETCH_DEADLINE = getattr(config, "THINGSPEAK_FETCH_DEADLINE", 15.0)  # < interval scheduler 20s
 MAX_RETRY_AFTER = 5.0
+# Retry hanya dilakukan jika setelah jeda masih tersisa waktu minimal ini;
+# percobaan dengan sisa waktu sangat kecil hampir pasti timeout.
+MIN_ATTEMPT_SECONDS = 0.5
 
 
 def _failure(device_id, channel_id, message: str) -> dict:
@@ -63,13 +66,24 @@ async def fetch_channel(
         retryable = False
         retry_after = None
 
+        # Batas waktu tiap request = sisa waktu node (maks. HTTP_TIMEOUT), supaya
+        # total semua percobaan + jeda tidak pernah melewati FETCH_DEADLINE.
+        # timeout httpx berlaku per fase (connect/read/...), jadi wait_for dipakai
+        # sebagai batas keras untuk seluruh request.
+        remaining = FETCH_DEADLINE - (time.monotonic() - started)
+        request_timeout = min(HTTP_TIMEOUT, remaining)
+
         try:
-            response = await client.get(
-                url,
-                params={
-                    "api_key": read_api_key,
-                    "results": THINGSPEAK_RESULTS,
-                },
+            response = await asyncio.wait_for(
+                client.get(
+                    url,
+                    params={
+                        "api_key": read_api_key,
+                        "results": THINGSPEAK_RESULTS,
+                    },
+                    timeout=request_timeout,
+                ),
+                timeout=request_timeout,
             )
 
             if response.status_code == 429 or response.status_code >= 500:
@@ -107,6 +121,11 @@ async def fetch_channel(
             retryable = True
             message = f"ThingSpeak network error: {exc}"
 
+        except asyncio.TimeoutError:
+            # batas keras dari wait_for (sisa waktu node habis)
+            retryable = True
+            message = f"ThingSpeak timeout: melewati {request_timeout:.1f}s"
+
         except ValueError as exc:
             message = f"Invalid ThingSpeak response: {exc}"
 
@@ -117,12 +136,12 @@ async def fetch_channel(
         # ---- sampai sini: gagal. Coba ulang jika masuk akal.
         if retryable and attempt <= MAX_RETRIES:
             wait = retry_after if retry_after is not None else BACKOFF_BASE * (2 ** (attempt - 1))
-            if time.monotonic() - started + wait < FETCH_DEADLINE:
+            if time.monotonic() - started + wait + MIN_ATTEMPT_SECONDS <= FETCH_DEADLINE:
                 logger.warning("[%s] %s, retry %d/%d dalam %.1fs",
                                device_id, message, attempt, MAX_RETRIES, wait)
                 await asyncio.sleep(wait)
                 continue
-            logger.warning("[%s] %s, retry dibatalkan (melewati batas %.0fs)",
+            logger.warning("[%s] %s, retry dibatalkan (melewati batas %.1fs)",
                            device_id, message, FETCH_DEADLINE)
         break
 

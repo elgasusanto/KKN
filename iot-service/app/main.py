@@ -128,6 +128,10 @@ async def health():
             "data_age_seconds": data_health["data_age_seconds"],
             "stale_after_seconds": data_health["stale_after_seconds"],
             "error": state["error"],
+            # [3.02] Riwayat koneksi per node (isolasi error jaringan)
+            "last_success": state.get("last_success"),
+            "last_error_at": state.get("last_error_at"),
+            "consecutive_failures": state.get("consecutive_failures", 0),
             "polling_interval_seconds": channel.polling_interval,
             "read_api_key_configured": bool(channel.read_api_key),
         }
