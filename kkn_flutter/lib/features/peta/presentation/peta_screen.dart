@@ -7,19 +7,16 @@ import '../../../core/router/routes.dart';
 import '../../../core/utils/breakpoints.dart';
 import '../../../core/utils/capacity_status.dart';
 import '../../../core/widgets/monitoring_feedback.dart';
-import '../../../models/organic_model.dart';
 import '../../../providers/monitoring_provider.dart';
 import '../data/device_location.dart';
 import '../data/device_reading.dart';
 
 /// Wireframe: 05 - Peta Lokasi.
 ///
-/// Peta titik lokasi perangkat (12 bilik komposter + 3 titik warga + bank sampah),
-/// search, filter chip (Semua / Penampungan / Warga / Bank Sampah), bottom sheet
-/// detail dengan tombol "Lihat Detail" yang menuju halaman detail organik.
-///
-/// Pembacaan berasal dari API; [DeviceLocationRegistry] hanya menyediakan
-/// koordinat demo sampai backend mengirimkan latitude/longitude.
+/// Menampilkan 3 titik lokasi nyata di Kelurahan Gempolsari: Tempat
+/// Penampungan Organik (dipantau), Kantor Kelurahan, dan TPS Residu (penanda
+/// lokasi). Bilik komposter belum punya koordinat masing-masing, jadi daftar
+/// 12 bilik beserta pembacaan API-nya dibuka dari titik Organik.
 class PetaScreen extends StatefulWidget {
   const PetaScreen({super.key});
 
@@ -29,59 +26,41 @@ class PetaScreen extends StatefulWidget {
 
 class _PetaScreenState extends State<PetaScreen> {
   final _mapController = MapController();
-  final _searchController = TextEditingController();
   final _tileProvider = NetworkTileProvider();
 
-  DeviceCategory? _filter; // null = "Semua"
-  String _query = '';
-  DeviceLocation? _selected;
+  SiteLocation? _selected;
+
+  static final CameraFit _fitAll = CameraFit.bounds(
+    bounds: LatLngBounds.fromPoints(SiteRegistry.points),
+    padding: const EdgeInsets.fromLTRB(56, 72, 56, 96),
+  );
 
   @override
   void dispose() {
     _mapController.dispose();
-    _searchController.dispose();
     super.dispose();
   }
 
-  List<DeviceLocation> _visible(List<OrganicMonitoring> readings) {
-    final q = _query.trim().toLowerCase();
-    final locationsByCode = {
-      for (final location in DeviceLocationRegistry.all)
-        location.deviceCode: location,
-    };
-    return readings
-        .map((reading) => locationsByCode[reading.deviceCode])
-        .whereType<DeviceLocation>()
-        .where((d) {
-      final matchFilter = _filter == null || d.category == _filter;
-      final matchQuery = q.isEmpty ||
-          d.name.toLowerCase().contains(q) ||
-          d.deviceCode.toLowerCase().contains(q) ||
-          d.shortLabel.toLowerCase().contains(q);
-      return matchFilter && matchQuery;
-    }).toList();
+  void _showAll() {
+    setState(() => _selected = null);
+    _mapController.fitCamera(_fitAll);
   }
 
-  void _recenterMap() {
-    _mapController.move(
-      DeviceLocationRegistry.defaultCenter,
-      DeviceLocationRegistry.defaultZoom,
-    );
-  }
-
-  void _focusDevice(DeviceLocation d) {
-    setState(() => _selected = d);
-    _mapController.move(d.position, 18);
+  void _focusSite(SiteLocation site) {
+    setState(() => _selected = site);
+    _mapController.move(site.position, 17);
   }
 
   @override
   Widget build(BuildContext context) {
     final provider = context.watch<MonitoringProvider>();
-    final readings = {
-      for (final device in provider.organicDevices)
-        device.deviceCode: DeviceReading.fromOrganicMonitoring(device),
-    };
-    final visible = _visible(provider.organicDevices);
+    // /api/organic/latest hanya berisi tong organik (SDD 6.1 `devices`).
+    final bilik = provider.organicDevices
+        .map(DeviceReading.fromOrganicMonitoring)
+        .toList()
+      ..sort((a, b) => a.deviceCode.compareTo(b.deviceCode));
+    final worst = _worstStatus(bilik);
+
     return Scaffold(
       appBar: AppBar(
         title: const Text('Peta Lokasi'),
@@ -93,9 +72,9 @@ class _PetaScreenState extends State<PetaScreen> {
                 provider.isLoading ? null : () => provider.fetchAllData(),
           ),
           IconButton(
-            tooltip: 'Pusatkan peta',
-            icon: const Icon(Icons.center_focus_strong),
-            onPressed: _recenterMap,
+            tooltip: 'Tampilkan semua titik',
+            icon: const Icon(Icons.zoom_out_map),
+            onPressed: _showAll,
           ),
         ],
       ),
@@ -103,22 +82,10 @@ class _PetaScreenState extends State<PetaScreen> {
         top: false,
         child: Stack(
           children: [
-            Positioned.fill(child: _buildMap(visible, readings)),
-            // Search + filter chips melayang di atas peta.
-            Positioned(
-              top: 8,
-              left: 0,
-              right: 0,
-              child: _SearchAndFilters(
-                controller: _searchController,
-                selected: _filter,
-                onQueryChanged: (v) => setState(() => _query = v),
-                onFilterChanged: (c) => setState(() => _filter = c),
-              ),
-            ),
+            Positioned.fill(child: _buildMap(worst)),
             if (provider.errorMessage != null)
               Positioned(
-                top: 116,
+                top: 8,
                 left: hPaddingOf(context),
                 right: hPaddingOf(context),
                 child: MonitoringErrorCard(
@@ -127,30 +94,22 @@ class _PetaScreenState extends State<PetaScreen> {
                 ),
               )
             else if (provider.isLoading)
-              Positioned(
-                top: 116,
-                left: hPaddingOf(context),
-                right: hPaddingOf(context),
-                child: const LinearProgressIndicator(),
-              )
-            else if (provider.organicDevices.isEmpty)
-              Positioned(
-                top: 116,
-                left: hPaddingOf(context),
-                right: hPaddingOf(context),
-                child: const MonitoringEmptyState(),
+              const Positioned(
+                top: 0,
+                left: 0,
+                right: 0,
+                child: LinearProgressIndicator(),
               ),
             if (_selected != null)
               Positioned(
                 left: 0,
                 right: 0,
                 bottom: 0,
-                child: _DeviceSheet(
-                  device: _selected!,
-                  reading: readings[_selected!.deviceCode],
+                child: _SiteSheet(
+                  site: _selected!,
+                  bilik: bilik,
                   onClose: () => setState(() => _selected = null),
-                  onDetail: () =>
-                      context.push(R.organikDetail(_selected!.deviceCode)),
+                  onOpenBilik: (code) => context.push(R.organikDetail(code)),
                 ),
               ),
           ],
@@ -159,15 +118,14 @@ class _PetaScreenState extends State<PetaScreen> {
     );
   }
 
-  Widget _buildMap(
-    List<DeviceLocation> visible,
-    Map<String, DeviceReading> readings,
-  ) {
+  Widget _buildMap(CapacityStatus? worst) {
     return FlutterMap(
       mapController: _mapController,
       options: MapOptions(
-        initialCenter: DeviceLocationRegistry.defaultCenter,
-        initialZoom: DeviceLocationRegistry.defaultZoom,
+        // initialCameraFit tidak memuat tile di web (peta abu-abu), jadi pakai
+        // titik tengah + zoom tetap. Tombol "Tampilkan semua" memakai fitCamera.
+        initialCenter: SiteRegistry.center,
+        initialZoom: SiteRegistry.initialZoom,
         minZoom: 3,
         maxZoom: 19,
         onTap: (_, __) => setState(() => _selected = null),
@@ -181,17 +139,18 @@ class _PetaScreenState extends State<PetaScreen> {
         ),
         MarkerLayer(
           markers: [
-            for (final d in visible)
+            for (final site in SiteRegistry.all)
               Marker(
-                point: d.position,
-                width: 56,
-                height: 56,
-                alignment: Alignment.topCenter,
-                child: _PinMarker(
-                  device: d,
-                  reading: readings[d.deviceCode],
-                  selected: _selected?.deviceCode == d.deviceCode,
-                  onTap: () => _focusDevice(d),
+                point: site.position,
+                width: 110,
+                // Ruang untuk pin terpilih (30) + label + bayangan seleksi.
+                height: 72,
+                child: _SiteMarker(
+                  key: ValueKey('site-${site.kind.name}'),
+                  site: site,
+                  status: site.kind == SiteKind.organik ? worst : null,
+                  selected: _selected?.kind == site.kind,
+                  onTap: () => _focusSite(site),
                 ),
               ),
           ],
@@ -207,215 +166,156 @@ class _PetaScreenState extends State<PetaScreen> {
   }
 }
 
-class _SearchAndFilters extends StatelessWidget {
-  const _SearchAndFilters({
-    required this.controller,
-    required this.selected,
-    required this.onQueryChanged,
-    required this.onFilterChanged,
-  });
+CapacityStatus? _worstStatus(List<DeviceReading> bilik) {
+  CapacityStatus? worst;
+  for (final b in bilik) {
+    final s = statusFromPercent(b.capacityPercent);
+    if (worst == null || s.index > worst.index) worst = s;
+  }
+  return worst;
+}
 
-  final TextEditingController controller;
-  final DeviceCategory? selected;
-  final ValueChanged<String> onQueryChanged;
-  final ValueChanged<DeviceCategory?> onFilterChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    final hPad = hPaddingOf(context);
-    return Padding(
-      padding: EdgeInsets.symmetric(horizontal: hPad),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Material(
-            elevation: 2,
-            borderRadius: BorderRadius.circular(28),
-            color: Theme.of(context).colorScheme.surface,
-            child: TextField(
-              controller: controller,
-              onChanged: onQueryChanged,
-              textInputAction: TextInputAction.search,
-              decoration: InputDecoration(
-                hintText: 'Cari titik...',
-                prefixIcon: const Icon(Icons.search),
-                suffixIcon: controller.text.isEmpty
-                    ? null
-                    : IconButton(
-                        icon: const Icon(Icons.close),
-                        onPressed: () {
-                          controller.clear();
-                          onQueryChanged('');
-                        },
-                      ),
-                border: InputBorder.none,
-                enabledBorder: InputBorder.none,
-                focusedBorder: InputBorder.none,
-                contentPadding:
-                    const EdgeInsets.symmetric(horizontal: 4, vertical: 14),
-              ),
-            ),
-          ),
-          const SizedBox(height: 10),
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              children: [
-                _FilterChip(
-                  label: 'Semua',
-                  selected: selected == null,
-                  onTap: () => onFilterChanged(null),
-                ),
-                for (final c in DeviceCategory.values) ...[
-                  const SizedBox(width: 8),
-                  _FilterChip(
-                    label: categoryLabel(c),
-                    selected: selected == c,
-                    onTap: () => onFilterChanged(c),
-                  ),
-                ],
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
+Color _siteColor(SiteKind kind) {
+  switch (kind) {
+    case SiteKind.organik:
+      return const Color(0xFF3F6B3A);
+    case SiteKind.kelurahan:
+      return const Color(0xFF2F5D8A);
+    case SiteKind.residu:
+      return const Color(0xFF6B5B4B);
   }
 }
 
-class _FilterChip extends StatelessWidget {
-  const _FilterChip({
-    required this.label,
+IconData _siteIcon(SiteKind kind) {
+  switch (kind) {
+    case SiteKind.organik:
+      return Icons.eco;
+    case SiteKind.kelurahan:
+      return Icons.account_balance;
+    case SiteKind.residu:
+      return Icons.delete_outline;
+  }
+}
+
+class _SiteMarker extends StatelessWidget {
+  const _SiteMarker({
+    super.key,
+    required this.site,
+    required this.status,
     required this.selected,
     required this.onTap,
   });
 
-  final String label;
+  final SiteLocation site;
+  final CapacityStatus? status;
   final bool selected;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    return Material(
-      elevation: selected ? 2 : 1,
-      color: selected ? cs.onSurface : cs.surface,
-      shape: StadiumBorder(
-        side: BorderSide(
-          color: selected ? cs.onSurface : cs.outlineVariant,
-        ),
-      ),
-      child: InkWell(
-        customBorder: const StadiumBorder(),
+    final size = selected ? 30.0 : 26.0;
+    return Semantics(
+      button: true,
+      label: site.name,
+      child: GestureDetector(
         onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-          child: Text(
-            label,
-            style: TextStyle(
-              color: selected ? cs.surface : cs.onSurface,
-              fontWeight: FontWeight.w600,
+        behavior: HitTestBehavior.opaque,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Stack(
+              clipBehavior: Clip.none,
+              children: [
+                Container(
+                  width: size,
+                  height: size,
+                  decoration: BoxDecoration(
+                    color: _siteColor(site.kind),
+                    shape: BoxShape.circle,
+                    border: Border.all(color: Colors.white, width: 3),
+                    boxShadow: [
+                      if (selected)
+                        BoxShadow(
+                          color: cs.primary.withValues(alpha: 0.35),
+                          spreadRadius: 4,
+                        ),
+                      const BoxShadow(
+                        color: Colors.black26,
+                        blurRadius: 4,
+                        offset: Offset(0, 1),
+                      ),
+                    ],
+                  ),
+                  child:
+                      Icon(_siteIcon(site.kind), size: 14, color: Colors.white),
+                ),
+                if (status != null)
+                  Positioned(
+                    top: -3,
+                    right: -3,
+                    child: Container(
+                      width: 12,
+                      height: 12,
+                      decoration: BoxDecoration(
+                        color: capacityStatusColor(status, cs),
+                        shape: BoxShape.circle,
+                        border: Border.all(color: Colors.white, width: 2),
+                      ),
+                    ),
+                  ),
+              ],
             ),
-          ),
+            const SizedBox(height: 2),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+              decoration: BoxDecoration(
+                color: cs.surface.withValues(alpha: 0.9),
+                borderRadius: BorderRadius.circular(6),
+              ),
+              child: Text(
+                site.shortLabel,
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                  color: cs.onSurface,
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     );
   }
 }
 
-class _PinMarker extends StatelessWidget {
-  const _PinMarker({
-    required this.device,
-    required this.reading,
-    required this.selected,
-    required this.onTap,
-  });
-
-  final DeviceLocation device;
-  final DeviceReading? reading;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    final status =
-        reading != null ? statusFromPercent(reading!.capacityPercent) : null;
-    final dotColor = capacityStatusColor(status, cs);
-    return GestureDetector(
-      onTap: onTap,
-      behavior: HitTestBehavior.opaque,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Container(
-            width: selected ? 22 : 18,
-            height: selected ? 22 : 18,
-            decoration: BoxDecoration(
-              color: dotColor,
-              shape: BoxShape.circle,
-              border: Border.all(
-                color: selected ? cs.primary : cs.surface,
-                width: selected ? 3 : 2,
-              ),
-              boxShadow: const [
-                BoxShadow(
-                  color: Colors.black26,
-                  blurRadius: 4,
-                  offset: Offset(0, 1),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 2),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
-            decoration: BoxDecoration(
-              color: cs.surface.withValues(alpha: 0.85),
-              borderRadius: BorderRadius.circular(4),
-            ),
-            child: Text(
-              device.shortLabel,
-              style: TextStyle(
-                fontSize: 11,
-                fontWeight: FontWeight.w600,
-                color: cs.onSurface,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// Bottom sheet detail titik dengan pembacaan terbaru dari API.
-class _DeviceSheet extends StatelessWidget {
-  const _DeviceSheet({
-    required this.device,
-    required this.reading,
+/// Bottom sheet keterangan titik. Untuk titik Organik, berisi ringkasan dan
+/// daftar bilik dengan pembacaan terbaru dari API.
+class _SiteSheet extends StatelessWidget {
+  const _SiteSheet({
+    required this.site,
+    required this.bilik,
     required this.onClose,
-    required this.onDetail,
+    required this.onOpenBilik,
   });
 
-  final DeviceLocation device;
-  final DeviceReading? reading;
+  final SiteLocation site;
+  final List<DeviceReading> bilik;
   final VoidCallback onClose;
-  final VoidCallback onDetail;
+  final ValueChanged<String> onOpenBilik;
 
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
     final cs = Theme.of(context).colorScheme;
     final maxW = maxContentWidthOf(context);
-    final status =
-        reading != null ? statusFromPercent(reading!.capacityPercent) : null;
+    final maxH = MediaQuery.sizeOf(context).height * 0.6;
 
     return SafeArea(
       top: false,
       child: Center(
         child: ConstrainedBox(
-          constraints: BoxConstraints(maxWidth: maxW),
+          constraints: BoxConstraints(maxWidth: maxW, maxHeight: maxH),
           child: Card(
             margin: const EdgeInsets.fromLTRB(12, 8, 12, 12),
             elevation: 6,
@@ -423,12 +323,11 @@ class _DeviceSheet extends StatelessWidget {
               borderRadius: BorderRadius.all(Radius.circular(16)),
             ),
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 10, 16, 16),
+              padding: const EdgeInsets.fromLTRB(16, 10, 8, 12),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // Grabber bar.
                   Center(
                     child: Container(
                       width: 40,
@@ -444,16 +343,14 @@ class _DeviceSheet extends StatelessWidget {
                     children: [
                       Expanded(
                         child: Text(
-                          device.name,
+                          site.name,
                           style: t.titleMedium
                               ?.copyWith(fontWeight: FontWeight.w700),
                         ),
                       ),
-                      _StatusPill(
-                        label: status != null
-                            ? statusLabel(status)
-                            : 'Belum ada data',
-                        color: capacityStatusColor(status, cs),
+                      _Pill(
+                        label: site.monitored ? 'Dipantau' : 'Penanda lokasi',
+                        color: site.monitored ? cs.primary : cs.outline,
                       ),
                       IconButton(
                         tooltip: 'Tutup',
@@ -462,51 +359,32 @@ class _DeviceSheet extends StatelessWidget {
                       ),
                     ],
                   ),
-                  const SizedBox(height: 4),
-                  Wrap(
-                    spacing: 12,
-                    runSpacing: 4,
-                    children: [
-                      _Stat(
-                        label: 'Berat',
-                        value: reading != null
-                            ? '${_fmt(reading!.weightKg)} kg'
-                            : '— kg',
-                      ),
-                      const _VSep(),
-                      _Stat(
-                        label: 'Kapasitas',
-                        value: reading != null
-                            ? '${reading!.capacityPercent.round()} %'
-                            : '— %',
-                      ),
-                      const _VSep(),
-                      _Stat(
-                        label: 'Tinggi',
-                        value: reading != null
-                            ? '${_fmt(reading!.heightCm)} cm'
-                            : '— cm',
-                      ),
-                    ],
+                  Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: Text(site.description, style: t.bodyMedium),
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    reading != null
-                        ? 'Diperbarui ${_relativeTime(reading!.recordedAt)}'
-                        : 'Belum ada data terbaru',
+                    site.dms,
                     style: t.bodySmall?.copyWith(color: cs.onSurfaceVariant),
                   ),
-                  const SizedBox(height: 12),
-                  SizedBox(
-                    width: double.infinity,
-                    child: FilledButton(
-                      style: FilledButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(vertical: 14),
+                  const SizedBox(height: 8),
+                  if (site.kind == SiteKind.organik)
+                    ..._organikContent(context)
+                  else
+                    Container(
+                      width: double.infinity,
+                      margin: const EdgeInsets.only(right: 8),
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: cs.surfaceContainerHighest,
+                        borderRadius: BorderRadius.circular(10),
                       ),
-                      onPressed: onDetail,
-                      child: const Text('Lihat Detail ›'),
+                      child: Text(
+                        'Tidak ada data pemantauan di titik ini.',
+                        style: t.bodySmall,
+                      ),
                     ),
-                  ),
                 ],
               ),
             ),
@@ -516,18 +394,92 @@ class _DeviceSheet extends StatelessWidget {
     );
   }
 
+  List<Widget> _organikContent(BuildContext context) {
+    final t = Theme.of(context).textTheme;
+    final cs = Theme.of(context).colorScheme;
+
+    if (bilik.isEmpty) {
+      return [
+        Text(
+          'Belum ada data tong organik dari server.',
+          style: t.bodySmall?.copyWith(color: cs.onSurfaceVariant),
+        ),
+      ];
+    }
+
+    final average = bilik.fold<double>(0, (sum, b) => sum + b.capacityPercent) /
+        bilik.length;
+    final penuh = bilik
+        .where(
+            (b) => statusFromPercent(b.capacityPercent) == CapacityStatus.penuh)
+        .length;
+
+    return [
+      Text.rich(
+        TextSpan(
+          children: [
+            TextSpan(
+                text: '${bilik.length} tong · rata-rata ', style: t.bodySmall),
+            TextSpan(
+              text: '${average.round()} %',
+              style: t.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
+            ),
+            if (penuh > 0)
+              TextSpan(
+                text: ' · $penuh penuh',
+                style: t.bodyMedium?.copyWith(
+                  fontWeight: FontWeight.w600,
+                  color: cs.error,
+                ),
+              ),
+          ],
+        ),
+      ),
+      const SizedBox(height: 4),
+      Flexible(
+        child: ListView.separated(
+          shrinkWrap: true,
+          itemCount: bilik.length,
+          separatorBuilder: (_, __) => const Divider(height: 1),
+          itemBuilder: (context, i) {
+            final b = bilik[i];
+            final status = statusFromPercent(b.capacityPercent);
+            return ListTile(
+              dense: true,
+              contentPadding: const EdgeInsets.only(right: 8),
+              title: Text(
+                deviceLabel(b.deviceCode, b.name),
+                style: const TextStyle(fontWeight: FontWeight.w600),
+              ),
+              subtitle: Text(
+                '${_fmt(b.weightKg)} kg · ${b.capacityPercent.round()} % · '
+                '${_relativeTime(b.recordedAt)}',
+              ),
+              trailing: _Pill(
+                label: statusLabel(status),
+                color: capacityStatusColor(status, cs),
+              ),
+              onTap: () => onOpenBilik(b.deviceCode),
+            );
+          },
+        ),
+      ),
+    ];
+  }
+
   String _fmt(double v) => v.toStringAsFixed(1).replaceAll('.', ',');
 
   String _relativeTime(DateTime t) {
     final diff = DateTime.now().difference(t);
-    if (diff.inSeconds < 60) return '${diff.inSeconds} detik lalu';
+    if (diff.isNegative || diff.inSeconds < 60) return 'baru saja';
     if (diff.inMinutes < 60) return '${diff.inMinutes} menit lalu';
-    return '${diff.inHours} jam lalu';
+    if (diff.inHours < 24) return '${diff.inHours} jam lalu';
+    return '${diff.inDays} hari lalu';
   }
 }
 
-class _StatusPill extends StatelessWidget {
-  const _StatusPill({required this.label, required this.color});
+class _Pill extends StatelessWidget {
+  const _Pill({required this.label, required this.color});
   final String label;
   final Color color;
 
@@ -542,43 +494,6 @@ class _StatusPill extends StatelessWidget {
       child: Text(
         label,
         style: Theme.of(context).textTheme.labelSmall?.copyWith(color: color),
-      ),
-    );
-  }
-}
-
-class _Stat extends StatelessWidget {
-  const _Stat({required this.label, required this.value});
-  final String label;
-  final String value;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = Theme.of(context).textTheme;
-    return Text.rich(
-      TextSpan(
-        children: [
-          TextSpan(text: '$label ', style: t.bodySmall),
-          TextSpan(
-            text: value,
-            style: t.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _VSep extends StatelessWidget {
-  const _VSep();
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 2),
-      child: Text(
-        '|',
-        style: TextStyle(color: Theme.of(context).colorScheme.outlineVariant),
       ),
     );
   }

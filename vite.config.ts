@@ -19,6 +19,11 @@ export default defineConfig({
           if (id.includes('node_modules/three') || id.includes('@react-three')) {
             return 'three-vendor';
           }
+          // Map libraries only load on /peta. Checked before the React rule because
+          // 'node_modules/react-leaflet' would otherwise match 'node_modules/react'.
+          if (id.includes('node_modules/leaflet') || id.includes('react-leaflet')) {
+            return 'leaflet-vendor';
+          }
           if (id.includes('node_modules/react') || id.includes('react-router')) {
             return 'react-vendor';
           }

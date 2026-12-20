@@ -1,5 +1,8 @@
 class OrganicMonitoring {
   final String deviceCode;
+
+  /// Nama perangkat dari tabel `devices`, mis. `Tong Sampah Organik 1`.
+  final String? name;
   final double weightKg;
   final double heightCm;
   final double capacityPercent;
@@ -8,6 +11,7 @@ class OrganicMonitoring {
 
   const OrganicMonitoring({
     required this.deviceCode,
+    this.name,
     required this.weightKg,
     required this.heightCm,
     required this.capacityPercent,
@@ -54,8 +58,11 @@ class OrganicMonitoring {
           'Format data monitoring organik tidak valid.');
     }
 
+    final name = json['name'];
+
     return OrganicMonitoring(
       deviceCode: deviceCode,
+      name: name is String && name.trim().isNotEmpty ? name : null,
       weightKg: weightKg.toDouble(),
       heightCm: heightCm.toDouble(),
       capacityPercent: capacityPercent.toDouble(),

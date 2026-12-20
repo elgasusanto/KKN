@@ -54,10 +54,23 @@ void main() {
     await tester.tap(find.text('Peta').last);
     await tester.pumpAndSettle();
     expect(find.text('Peta Lokasi'), findsWidgets);
-    expect(find.text('#2'), findsOneWidget);
+    expect(find.text('Kelurahan'), findsOneWidget);
+    expect(find.text('Residu'), findsOneWidget);
 
-    await tester.tap(find.text('#2'));
+    // Titik Organik membuka daftar bilik dengan pembacaan dari API.
+    await tester.tap(find.byKey(const ValueKey('site-organik')));
     await tester.pumpAndSettle();
+    expect(find.text('Tempat Penampungan Organik'), findsOneWidget);
+    expect(find.text('Tong Sampah Organik 1 · NODE_01'), findsOneWidget);
     expect(find.textContaining('42,5 kg'), findsOneWidget);
+
+    // Kembali ke tampilan semua titik, lalu buka Residu (penanda lokasi saja).
+    await tester.tap(find.byTooltip('Tampilkan semua titik'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('site-residu')));
+    await tester.pumpAndSettle();
+    expect(find.text('TPS Residu'), findsOneWidget);
+    expect(
+        find.text('Tidak ada data pemantauan di titik ini.'), findsOneWidget);
   });
 }

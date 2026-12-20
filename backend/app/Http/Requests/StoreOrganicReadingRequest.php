@@ -28,7 +28,7 @@ class StoreOrganicReadingRequest extends FormRequest
         if (! $this->has('height_cm') && is_numeric($this->input('distance_cm')) && is_string($code)) {
             $device = $this->device();
 
-            if ($device) {
+            if ($device && $device['max_height_cm']) {
                 $this->merge(['height_cm' => $device['max_height_cm'] - (float) $this->input('distance_cm')]);
             }
         }
@@ -40,27 +40,31 @@ class StoreOrganicReadingRequest extends FormRequest
         $cfg = config('iot.validation');
         $tolerance = 1 + $cfg['tolerance'];
 
-        $maxWeight = $device
+        $maxWeight = $device && $device['max_weight_kg']
             ? min(round($device['max_weight_kg'] * $tolerance, 2), $cfg['hard_max_weight_kg'])
             : $cfg['hard_max_weight_kg'];
-        $maxHeight = $device
+        $maxHeight = $device && $device['max_height_cm']
             ? min(round($device['max_height_cm'] * $tolerance, 2), $cfg['hard_max_height_cm'])
             : $cfg['hard_max_height_cm'];
 
         return [
             'device_code' => [
                 'bail', 'required', 'string', 'max:32',
-                'regex:/^(TMP-BILIK|WRG-TITIK)-\d{2}$/',
+                'regex:/^NODE_\d{2}$/',
                 function (string $attribute, mixed $value, Closure $fail) use ($device) {
                     if ($device === null) {
                         $fail("Perangkat {$value} belum terdaftar.");
                     } elseif (! $device['is_active']) {
                         $fail("Perangkat {$value} sedang nonaktif.");
+                    } elseif (! $device['max_height_cm']) {
+                        // Tanpa tinggi maksimum, kapasitas (%) tidak bisa dihitung.
+                        $fail("Tinggi maksimum wadah {$value} belum diatur di tabel devices.");
                     }
                 },
             ],
             'weight_kg' => ['required', 'numeric', "between:0,{$maxWeight}"],
             'height_cm' => ['required', 'numeric', "between:0,{$maxHeight}"],
+            'external_entry_id' => ['nullable', 'integer', 'min:1'],
             'recorded_at' => [
                 'bail', 'nullable', 'string',
                 'regex:/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:\d{2})?$/',
@@ -89,7 +93,7 @@ class StoreOrganicReadingRequest extends FormRequest
             'numeric' => ':attribute harus berupa angka.',
             'between.numeric' => ':attribute harus antara :min dan :max.',
             'string' => ':attribute harus berupa teks.',
-            'device_code.regex' => 'Format kode perangkat salah (contoh: TMP-BILIK-02 atau WRG-TITIK-01).',
+            'device_code.regex' => 'Format kode perangkat salah (contoh: NODE_01).',
             'recorded_at.regex' => 'Format waktu harus ISO 8601, contoh: 2026-12-02T14:00:00Z.',
             'recorded_at.date' => 'Waktu pencatatan bukan tanggal yang valid.',
             'extra_data.array' => 'extra_data harus objek JSON dengan kunci temp_c, moisture_pct, gas_ppm saja.',

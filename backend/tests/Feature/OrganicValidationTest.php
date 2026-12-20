@@ -2,13 +2,18 @@
 
 namespace Tests\Feature;
 
+use App\Models\Device;
+use Database\Seeders\DeviceSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
-// Tes validasi & pengolahan payload IoT (SDD 7.2). Pakai data dummy, tanpa database.
+// Tes validasi & pengolahan payload IoT (SDD 7.2). Perangkat dari DeviceSeeder.
 class OrganicValidationTest extends TestCase
 {
+    use RefreshDatabase;
+
     private array $valid = [
-        'device_code' => 'TMP-BILIK-02',
+        'device_code' => 'NODE_01',
         'weight_kg' => 52.6,
         'height_cm' => 57.6,
         'extra_data' => ['temp_c' => 54.8, 'moisture_pct' => 51.4, 'gas_ppm' => 165],
@@ -17,6 +22,7 @@ class OrganicValidationTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        $this->seed(DeviceSeeder::class);
         config(['iot.organic_api_key' => 'kunci-tes']);
     }
 
@@ -29,7 +35,7 @@ class OrganicValidationTest extends TestCase
     {
         $this->kirim([...$this->valid, 'recorded_at' => now()->utc()->subMinute()->format('Y-m-d\TH:i:s\Z')])
             ->assertCreated()
-            ->assertJsonPath('data.device_code', 'TMP-BILIK-02')
+            ->assertJsonPath('data.device_code', 'NODE_01')
             ->assertJsonPath('data.capacity_percent', 72)
             ->assertJsonPath('data.input_source', 'iot')
             ->assertJsonPath('data.extra_data.gas_ppm', 165);
@@ -37,14 +43,14 @@ class OrganicValidationTest extends TestCase
 
     public function test_kode_perangkat_dirapikan(): void
     {
-        $this->kirim([...$this->valid, 'device_code' => '  tmp-bilik-02 '])
+        $this->kirim([...$this->valid, 'device_code' => '  node_01 '])
             ->assertCreated()
-            ->assertJsonPath('data.device_code', 'TMP-BILIK-02');
+            ->assertJsonPath('data.device_code', 'NODE_01');
     }
 
     public function test_perangkat_tidak_terdaftar_ditolak(): void
     {
-        $this->kirim([...$this->valid, 'device_code' => 'TMP-BILIK-99'])
+        $this->kirim([...$this->valid, 'device_code' => 'NODE_99'])
             ->assertUnprocessable()
             ->assertJsonValidationErrors('device_code');
     }
@@ -58,9 +64,9 @@ class OrganicValidationTest extends TestCase
 
     public function test_perangkat_nonaktif_ditolak(): void
     {
-        config(['iot.organic_devices.TMP-BILIK-03.is_active' => false]);
+        Device::where('device_code', 'NODE_03')->update(['is_active' => false]);
 
-        $this->kirim([...$this->valid, 'device_code' => 'TMP-BILIK-03'])
+        $this->kirim([...$this->valid, 'device_code' => 'NODE_03'])
             ->assertUnprocessable()
             ->assertJsonValidationErrors('device_code');
     }
@@ -80,12 +86,30 @@ class OrganicValidationTest extends TestCase
         $this->kirim([...$this->valid, 'weight_kg' => 'abc'])->assertJsonValidationErrors('weight_kg');
     }
 
-    public function test_titik_warga_pakai_batas_sendiri(): void
+    public function test_tiap_perangkat_pakai_batas_sendiri(): void
     {
-        // WRG-TITIK-01 maksimal 45 kg (+10%); 60 kg masih di bawah batas mutlak 500 tapi tidak wajar.
-        $this->kirim([...$this->valid, 'device_code' => 'WRG-TITIK-01', 'weight_kg' => 60, 'height_cm' => 30])
+        // Batas berat diambil dari tabel devices: 45 kg (+10%), jadi 60 kg tidak wajar.
+        Device::where('device_code', 'NODE_03')->update(['max_weight_kg' => 45]);
+
+        $this->kirim([...$this->valid, 'device_code' => 'NODE_03', 'weight_kg' => 60, 'height_cm' => 30])
             ->assertUnprocessable()
             ->assertJsonValidationErrors('weight_kg');
+    }
+
+    public function test_perangkat_bukan_tong_organik_ditolak(): void
+    {
+        // NODE_02 (pengomposan) dan NODE_04 (timbangan) punya endpoint sendiri.
+        $this->kirim([...$this->valid, 'device_code' => 'NODE_02'])->assertJsonValidationErrors('device_code');
+        $this->kirim([...$this->valid, 'device_code' => 'NODE_04'])->assertJsonValidationErrors('device_code');
+    }
+
+    public function test_ditolak_bila_tinggi_maksimum_wadah_belum_diatur(): void
+    {
+        Device::where('device_code', 'NODE_01')->update(['max_height_cm' => null]);
+
+        $this->kirim($this->valid)
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('device_code');
     }
 
     public function test_extra_data_tidak_valid_ditolak(): void
@@ -116,7 +140,7 @@ class OrganicValidationTest extends TestCase
         $payload = $this->valid;
         unset($payload['height_cm']);
 
-        // tinggi maksimal bilik 80 cm, jarak kosong 30 cm -> tinggi tumpukan 50 cm
+        // tinggi maksimal tong 80 cm, jarak kosong 30 cm -> tinggi tumpukan 50 cm
         $this->kirim([...$payload, 'distance_cm' => 30])
             ->assertCreated()
             ->assertJsonPath('data.height_cm', 50)

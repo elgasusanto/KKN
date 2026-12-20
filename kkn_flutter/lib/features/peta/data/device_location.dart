@@ -1,97 +1,118 @@
 import 'package:latlong2/latlong.dart';
 
-/// Kategori sumber titik sesuai wireframe Peta Lokasi.
+/// Jenis titik lokasi di Peta.
 ///
-/// Sejalan dengan `source_type` di backend (`tempat_penampungan`,
-/// `lingkungan_warga`), ditambah `bankSampah` untuk kategori "Bank Sampah"
-/// yang muncul di wireframe mobile tapi belum ada di `backend/config/iot.php`.
-enum DeviceCategory { penampungan, warga, bankSampah }
+/// - [organik]: Tempat Penampungan (12 bilik komposter) — dipantau sistem.
+/// - [kelurahan]: Kantor Kelurahan — penanda lokasi saja.
+/// - [residu]: TPS Residu — penanda lokasi saja, belum dipantau sistem.
+enum SiteKind { organik, kelurahan, residu }
 
-String categoryLabel(DeviceCategory c) {
-  switch (c) {
-    case DeviceCategory.penampungan:
-      return 'Penampungan';
-    case DeviceCategory.warga:
-      return 'Warga';
-    case DeviceCategory.bankSampah:
-      return 'Bank Sampah';
-  }
-}
-
-class DeviceLocation {
-  const DeviceLocation({
-    required this.deviceCode,
+class SiteLocation {
+  const SiteLocation({
+    required this.kind,
     required this.name,
     required this.shortLabel,
-    required this.category,
+    required this.description,
     required this.position,
+    required this.dms,
+    required this.monitored,
   });
 
-  /// Kode perangkat kanonik backend (mis. `TMP-BILIK-02`, `WRG-TITIK-01`).
-  /// Untuk Bank Sampah pakai placeholder `BANK-SAMPAH-01` sampai backend
-  /// menentukan kodenya.
-  final String deviceCode;
+  final SiteKind kind;
 
-  /// Nama manusiawi untuk ditampilkan di bottom sheet (mis. "Bilik #2 · Blok A").
+  /// Nama lengkap untuk bottom sheet.
   final String name;
 
-  /// Label pendek di pin peta (`#1`..`#12`, `W1`..`W3`, `BS`).
+  /// Label pendek di bawah pin.
   final String shortLabel;
 
-  final DeviceCategory category;
+  final String description;
 
   final LatLng position;
+
+  /// Koordinat asli dalam format derajat-menit-detik.
+  final String dms;
+
+  /// Apakah titik ini punya data pemantauan di sistem.
+  final bool monitored;
 }
 
-/// Registri koordinat SEMENTARA.
-///
-/// Backend `GET /api/organic/latest` belum mengembalikan `latitude`/`longitude`
-/// (lihat `backend/config/iot.php` dan `backend/app/Services/`). Koordinat
-/// berikut adalah dummy di sekitar area peta demo (Bandung, Indonesia) agar
-/// peta bisa dirender dan di-build jadi APK untuk diuji.
-///
-/// TODO(backend): minta tim backend (Ahmad Farhan / tim web) menambahkan
-/// `latitude` & `longitude` ke respons `/api/organic/latest`, lalu hapus
-/// registri ini dan ambil koordinat dari state hasil integrasi REST API.
-class DeviceLocationRegistry {
-  DeviceLocationRegistry._();
+/// Ubah derajat-menit-detik ke desimal. Selatan/Barat bernilai negatif.
+double dmsToDecimal(
+  int degrees,
+  int minutes,
+  double seconds, {
+  required bool negative,
+}) {
+  final value = degrees + minutes / 60 + seconds / 3600;
+  return negative ? -value : value;
+}
 
-  /// Pusat default peta (tengah-tengah sebaran titik dummy).
-  static const LatLng defaultCenter = LatLng(-6.8915, 107.6107);
-  static const double defaultZoom = 17.0;
+/// Titik lokasi pengelolaan sampah di Kelurahan Gempolsari (survei Tim KKN).
+///
+/// Bilik komposter dan titik warga belum punya koordinat masing-masing,
+/// jadi data tong organik ditampilkan lewat titik [SiteKind.organik].
+class SiteRegistry {
+  SiteRegistry._();
 
-  static final List<DeviceLocation> all = [
-    // 12 bilik komposter (Blok A: #1-#6, Blok B: #7-#12).
-    for (var i = 1; i <= 12; i++)
-      DeviceLocation(
-        deviceCode: 'TMP-BILIK-${i.toString().padLeft(2, '0')}',
-        name: 'Bilik #$i · Blok ${i <= 6 ? 'A' : 'B'}',
-        shortLabel: '#$i',
-        category: DeviceCategory.penampungan,
-        position: LatLng(
-          -6.8910 + (i - 1) * 0.00015,
-          107.6102 + ((i - 1) % 3) * 0.00022,
-        ),
+  static final List<SiteLocation> all = [
+    SiteLocation(
+      kind: SiteKind.organik,
+      name: 'Tempat Penampungan Organik',
+      shortLabel: 'Organik',
+      description:
+          '12 bilik komposter (Blok A #1–#6 & Blok B #7–#12) untuk mengolah '
+          'sampah organik warga.',
+      position: LatLng(
+        dmsToDecimal(6, 56, 14.2, negative: true),
+        dmsToDecimal(107, 33, 14.3, negative: false),
       ),
-    // 3 titik warga.
-    for (var i = 1; i <= 3; i++)
-      DeviceLocation(
-        deviceCode: 'WRG-TITIK-${i.toString().padLeft(2, '0')}',
-        name: 'Titik Warga RT 0$i',
-        shortLabel: 'W$i',
-        category: DeviceCategory.warga,
-        position: LatLng(
-          -6.8920 - i * 0.00030,
-          107.6118 + i * 0.00025,
-        ),
+      dms: '6°56\'14.2"S 107°33\'14.3"E',
+      monitored: true,
+    ),
+    SiteLocation(
+      kind: SiteKind.kelurahan,
+      name: 'Kantor Kelurahan Gempolsari',
+      shortLabel: 'Kelurahan',
+      description:
+          'Kantor pelayanan kelurahan. Penanda lokasi, tidak ada data sampah '
+          'di titik ini.',
+      position: LatLng(
+        dmsToDecimal(6, 55, 44.9, negative: true),
+        dmsToDecimal(107, 33, 33.3, negative: false),
       ),
-    // Bank Sampah KKN — sementara 1 titik (belum ada di backend).
-    const DeviceLocation(
-      deviceCode: 'BANK-SAMPAH-01',
-      name: 'Bank Sampah KKN',
-      shortLabel: 'BS',
-      category: DeviceCategory.bankSampah,
-      position: LatLng(-6.8930, 107.6115),
+      dms: '6°55\'44.9"S 107°33\'33.3"E',
+      monitored: false,
+    ),
+    SiteLocation(
+      kind: SiteKind.residu,
+      name: 'TPS Residu',
+      shortLabel: 'Residu',
+      description:
+          'Tempat pembuangan sampah residu. Lokasi ini belum dipantau oleh '
+          'sistem.',
+      position: LatLng(
+        dmsToDecimal(6, 55, 50.9, negative: true),
+        dmsToDecimal(107, 32, 54.1, negative: false),
+      ),
+      dms: '6°55\'50.9"S 107°32\'54.1"E',
+      monitored: false,
     ),
   ];
+
+  static List<LatLng> get points => [for (final s in all) s.position];
+
+  /// Titik tengah ketiga lokasi, untuk posisi awal peta.
+  static LatLng get center => LatLng(
+        points.fold<double>(0, (sum, p) => sum + p.latitude) / points.length,
+        points.fold<double>(0, (sum, p) => sum + p.longitude) / points.length,
+      );
+
+  /// Zoom 15 memuat ketiga titik (jarak ±1,2 km) di layar ponsel.
+  static const double initialZoom = 15;
 }
+
+/// Nama tampilan perangkat: nama dari API bila ada, mis.
+/// `Tong Sampah Organik 1 · NODE_01`; bila tidak ada, kode perangkatnya saja.
+String deviceLabel(String deviceCode, String? name) =>
+    name == null ? deviceCode : '$name · $deviceCode';
