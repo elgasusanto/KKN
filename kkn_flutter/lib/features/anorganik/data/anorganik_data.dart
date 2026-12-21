@@ -36,9 +36,9 @@ class InorganicRecord {
     return InorganicRecord(
       id: json['id']?.toString() ?? '',
       timestampLabel: formattedLabel,
-      location: json['location']?.toString() ?? 'Penampungan Utama',
+      location: (json['location_name'] ?? json['location'])?.toString() ?? 'Penampungan Utama',
       category: json['category']?.toString() ?? 'Lainnya',
-      officer: json['officer']?.toString() ?? 'Petugas',
+      officer: (json['recorded_by'] ?? json['officer'])?.toString() ?? 'Petugas',
       weightKg: (json['weight_kg'] as num?)?.toDouble() ?? 0.0,
       heightCm: (json['height_cm'] as num?)?.toInt() ?? 0,
       notes: json['notes']?.toString(),
