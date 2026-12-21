@@ -10,13 +10,21 @@ import '../../features/organik/presentation/organik_detail_screen.dart'
 import '../../features/organik/presentation/organik_screen.dart'
     as organik;
 import '../../features/peta/presentation/peta_screen.dart';
+import '../../features/splash/presentation/splash_screen.dart';
 import '../../features/tren/presentation/tren_screen.dart';
 import '../../shell/main_shell.dart';
 import 'routes.dart';
 
 final GoRouter appRouter = GoRouter(
-  initialLocation: R.organik,
+  initialLocation: R.splash,
   routes: [
+    // SPLASH
+    GoRoute(
+      path: R.splash,
+      name: 'splash',
+      builder: (context, state) => const SplashScreen(),
+    ),
+
     // LOGIN
     GoRoute(
       path: R.login,
