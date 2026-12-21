@@ -42,6 +42,10 @@ void main() {
     );
     await tester.pumpAndSettle();
 
+    // Aplikasi dibuka di splash; video tidak bisa diputar di lingkungan test.
+    await tester.tap(find.text('Lewati'));
+    await tester.pumpAndSettle();
+
     expect(find.text('Monitoring Organik'), findsWidgets);
     await tester.drag(find.byType(ListView), const Offset(0, -800));
     await tester.pumpAndSettle();
@@ -61,7 +65,8 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('site-organik')));
     await tester.pumpAndSettle();
     expect(find.text('Tempat Penampungan Organik'), findsOneWidget);
-    expect(find.text('Tong Sampah Organik 1 · NODE_01'), findsOneWidget);
+    // Label perangkat di peta = device_code dari API (data uji tanpa `name`).
+    expect(find.text('TMP-BILIK-02'), findsOneWidget);
     expect(find.textContaining('42,5 kg'), findsOneWidget);
 
     // Kembali ke tampilan semua titik, lalu buka Residu (penanda lokasi saja).
