@@ -81,7 +81,7 @@ function createSiteIcon(site: MapSite, statusColor: string | null, active: boole
 const formatPercent = (value: number) => `${Math.round(value)}%`;
 
 export const PetaPage: React.FC = () => {
-  const { penampunganBays, lastUpdated } = useTelemetry();
+  const { penampunganBays } = useTelemetry();
   const summary = useMemo(() => summarize(penampunganBays), [penampunganBays]);
   const [activeId, setActiveId] = useState<MapSiteKind | null>(null);
   const mapRef = useRef<L.Map | null>(null);
@@ -179,51 +179,18 @@ export const PetaPage: React.FC = () => {
                     active ? 'border-forest ring-2 ring-forest/20' : 'border-forest/10 hover:border-forest/40'
                   }`}
                 >
-                  <div className="flex items-start gap-3">
+                  <div className="flex items-center gap-3">
                     <span
-                      className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-white"
+                      className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-white"
                       style={{ background: SITE_COLOR[site.id] }}
                     >
                       <Icon className="h-[18px] w-[18px]" aria-hidden="true" />
                     </span>
-                    <div className="min-w-0 flex-1">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <h2 className="font-semibold text-ink">{site.name}</h2>
-                        {site.monitored ? (
-                          <span className="rounded-full bg-forest-mist px-2 py-0.5 font-mono text-[10px] font-semibold text-forest-dark">
-                            Dipantau
-                          </span>
-                        ) : (
-                          <span className="rounded-full bg-[#EEF0EE] px-2 py-0.5 font-mono text-[10px] font-semibold text-ink-muted">
-                            Penanda lokasi
-                          </span>
-                        )}
-                      </div>
-                      <p className="mt-1 text-sm leading-relaxed text-ink-muted">{site.description}</p>
-                      {site.id === 'organik' && summary.total > 0 && (
-                        <p className="mt-2 text-sm text-ink">
-                          Rata-rata kapasitas{' '}
-                          <strong className="font-semibold">{formatPercent(summary.averagePercent)}</strong>
-                          {summary.counts.penuh > 0 && (
-                            <>
-                              {' · '}
-                              <strong className="font-semibold" style={{ color: STATUS_COLOR.penuh }}>
-                                {summary.counts.penuh} bilik penuh
-                              </strong>
-                            </>
-                          )}
-                        </p>
-                      )}
-                      <p className="mt-2 font-mono text-[11px] text-ink-subtle">{site.dms}</p>
-                    </div>
+                    <h2 className="min-w-0 flex-1 font-semibold text-ink">{site.name}</h2>
                   </div>
                 </button>
               );
             })}
-            <p className="px-1 font-mono text-[11px] text-ink-subtle">
-              Data organik diperbarui {lastUpdated.toLocaleTimeString('id-ID')}. Titik lingkungan warga belum
-              dipetakan.
-            </p>
           </aside>
         </div>
       </div>
@@ -236,7 +203,6 @@ const SitePopup: React.FC<{ site: MapSite; summary: OrganikSummary }> = ({ site,
   return (
     <div className="min-w-[220px] max-w-[260px] font-sans text-ink">
       <p className="text-sm font-semibold">{site.name}</p>
-      <p className="mt-1 text-xs leading-relaxed text-ink-muted">{site.description}</p>
 
       {site.id === 'organik' && summary.total > 0 && (
         <div className="mt-2 space-y-1 rounded-lg bg-forest-mist/70 p-2 text-xs">
