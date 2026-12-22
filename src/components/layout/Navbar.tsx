@@ -83,36 +83,19 @@ export const Navbar: React.FC = () => {
           className="pointer-events-none absolute inset-x-8 top-0 h-px bg-gradient-to-r from-transparent via-white to-transparent"
         />
 
-        {/* Left Brand Monogram */}
+        {/* Left Brand Logo */}
         <Link
           to="/"
-          className="group flex items-center gap-2.5 rounded-full py-1 pl-1 pr-2 focus-visible:outline-forest"
-          aria-label="Beranda Komposter Pintar"
+          className="group flex shrink-0 items-center rounded-full py-1 pl-2 pr-2 focus-visible:outline-forest"
+          aria-label="Beranda Itenas Resik"
         >
-          <span
-            className={`flex shrink-0 items-center justify-center rounded-full bg-forest text-white shadow-sm transition-all duration-300 group-hover:scale-105 motion-reduce:transition-none ${
-              scrolled ? 'h-8 w-8' : 'h-9 w-9'
+          <img
+            src="/images/logo-itenas-resik.png"
+            alt="Itenas Resik"
+            className={`w-auto object-contain transition-all duration-300 group-hover:scale-[1.03] motion-reduce:transition-none ${
+              scrolled ? 'h-7 sm:h-8' : 'h-8 sm:h-9'
             }`}
-          >
-            <span className="font-serif text-sm font-bold tracking-tight">KP</span>
-          </span>
-
-          <div className="leading-tight">
-            <span
-              className={`block font-serif font-semibold tracking-tight text-ink transition-all duration-300 group-hover:text-forest motion-reduce:transition-none ${
-                scrolled ? 'text-sm sm:text-[15px]' : 'text-base sm:text-[17px]'
-              }`}
-            >
-              Komposter<span className="italic font-normal text-forest">Pintar</span>
-            </span>
-            <span
-              className={`hidden overflow-hidden font-mono text-[9.5px] uppercase tracking-[0.18em] text-ink-muted transition-all duration-300 motion-reduce:transition-none sm:block lg:hidden xl:block ${
-                scrolled ? 'max-h-0 opacity-0' : 'max-h-4 opacity-100'
-              }`}
-            >
-              MONITORING ORGANIK
-            </span>
-          </div>
+          />
         </Link>
 
         {/* Center Segmented Floating Pill Navigation */}

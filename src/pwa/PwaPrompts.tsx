@@ -120,7 +120,7 @@ export const PwaPrompts: React.FC = () => {
           <div className="flex items-start gap-3">
             <img src="/icons/icon-192.png" alt="" className="h-11 w-11 shrink-0 rounded-xl" />
             <div className="min-w-0 flex-1">
-              <p className="text-sm font-semibold text-ink">Pasang Komposter Pintar</p>
+              <p className="text-sm font-semibold text-ink">Pasang Itenas Resik</p>
               {installEvent ? (
                 <p className="mt-0.5 text-xs text-ink-muted">
                   Buka seperti aplikasi dari layar utama, layar penuh, dan tetap bisa dibuka saat sinyal lemah.

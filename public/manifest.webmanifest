@@ -1,6 +1,6 @@
 {
-  "name": "Komposter Pintar KKN",
-  "short_name": "Komposter",
+  "name": "Itenas Resik — Monitoring Sampah KKN",
+  "short_name": "Itenas Resik",
   "description": "Monitoring IoT komposter organik 6 bilik aerobik, pemantauan sampah anorganik, dan tren timbulan sampah.",
   "id": "/",
   "start_url": "/?source=pwa",

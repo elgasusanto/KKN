@@ -764,10 +764,12 @@ export const HomePage: React.FC = () => {
       <footer className="border-t border-blueprint bg-canvas py-8">
         <div className="mx-auto flex max-w-[1440px] flex-col items-start justify-between gap-4 px-5 font-mono text-xs text-ink-muted sm:flex-row sm:items-center sm:px-8 lg:px-12">
           <div className="flex items-center gap-3">
-            <span className="font-serif text-base font-semibold text-ink">
-              KP<span className="text-forest">.</span>
-            </span>
-            <span>Proyek KKN — Monitoring IoT Sampah Organik (6 Bilik + Lingkungan Warga)</span>
+            <img
+              src="/images/logo-itenas-resik.png"
+              alt="Itenas Resik"
+              className="h-7 w-auto shrink-0 object-contain"
+            />
+            <span>Proyek KKN — Monitoring IoT Sampah Organik &amp; Anorganik</span>
           </div>
           <div className="flex flex-wrap items-center gap-6">
             <Link to="/dashboard" className="transition-colors hover:text-forest">

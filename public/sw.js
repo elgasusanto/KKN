@@ -6,7 +6,7 @@
  *  - /api/* dan metode non-GET            : langsung ke jaringan (data sensor selalu segar)
  * Naikkan VERSION bila ingin memaksa pembersihan cache lama.
  */
-const VERSION = 'v1';
+const VERSION = 'v2';
 const SHELL = `kp-shell-${VERSION}`;
 const ASSETS = `kp-assets-${VERSION}`;
 const RUNTIME = `kp-runtime-${VERSION}`;
@@ -15,7 +15,13 @@ const KEEP = [SHELL, ASSETS, RUNTIME];
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(SHELL).then((c) =>
-      c.addAll(['/', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon.svg'])
+      c.addAll([
+        '/',
+        '/manifest.webmanifest',
+        '/icons/favicon-32.png',
+        '/icons/icon-192.png',
+        '/images/logo-itenas-resik.png'
+      ])
     )
   );
   // Tidak memanggil skipWaiting otomatis: versi baru menunggu sampai pengguna menekan "Muat ulang".
