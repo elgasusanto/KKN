@@ -22,6 +22,7 @@ import {
   Trash2,
   UserCheck
 } from 'lucide-react';
+import { API_ENABLED } from '../services/apiClient';
 import { DEMO_ACCOUNTS, useAuth } from '../services/authContext';
 import { useTelemetry } from '../services/telemetryContext';
 import {
@@ -422,6 +423,18 @@ export const PetugasPage: React.FC = () => {
           <InorganicInputSection user={user} />
         ) : (
           <>
+        {API_ENABLED && (
+          <p
+            role="note"
+            className="flex items-start gap-2.5 rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm leading-relaxed text-amber-900"
+          >
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+            <span>
+              Input organik masih simulasi: data di tab ini hanya tersimpan di browser dan belum
+              dikirim ke server. Untuk data yang benar-benar tersimpan, gunakan tab Anorganik.
+            </span>
+          </p>
+        )}
 
         {/* Success confirmation banner */}
         {feedback && (
@@ -1018,7 +1031,8 @@ export const PetugasPage: React.FC = () => {
                   </h2>
                 </div>
                 <p className="mt-1.5 text-xs leading-relaxed text-ink-muted">
-                  Terdaftar {DEMO_ACCOUNTS.length} akun demo (1 Admin, 1 Petugas). Gunakan kontrol
+                  {!API_ENABLED && `Terdaftar ${DEMO_ACCOUNTS.length} akun demo (1 Admin, 1 Petugas). `}
+                  Gunakan kontrol
                   di bawah saat presentasi KKN untuk menguji notifikasi penuh atau mengembalikan
                   data simulasi.
                 </p>

@@ -1,10 +1,13 @@
-import React, { createContext, useCallback, useContext, useMemo, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import {
   INORGANIC_DEFAULT_LOCATION,
+  type InorganicCategory,
   type InorganicDailyAggregate,
   type InorganicLogEntry,
   type InorganicMonthlyAggregate
 } from '../types/inorganic';
+import { API_ENABLED, ApiError, apiRequest, getErrorMessage } from './apiClient';
+import { useAuth } from './authContext';
 
 const STORAGE_KEY = 'komposter_pintar_inorganic_logs_v1';
 
@@ -155,10 +158,39 @@ export function createSeedInorganicLogs(): InorganicLogEntry[] {
     );
   }
 
-  return entries.sort((a, b) => {
-    if (a.recorded_date !== b.recorded_date) return b.recorded_date.localeCompare(a.recorded_date);
-    return b.created_at.localeCompare(a.created_at);
-  });
+  return entries.sort(newestFirst);
+}
+
+/** Bentuk satu catatan dari GET/POST /api/inorganic. */
+interface ApiInorganicRecord {
+  id: number;
+  category: InorganicCategory;
+  weight_kg: number;
+  location_name: string;
+  recorded_date: string;
+  recorded_by: string | null;
+  notes: string | null;
+  input_source: string;
+  created_at: string | null;
+}
+
+function fromApi(record: ApiInorganicRecord): InorganicLogEntry {
+  return {
+    id: String(record.id),
+    recorded_date: record.recorded_date,
+    category: record.category,
+    weight_kg: record.weight_kg,
+    location_name: record.location_name,
+    recorded_by:
+      record.recorded_by ?? (record.input_source === 'iot' ? 'Timbangan otomatis' : 'Petugas'),
+    notes: record.notes,
+    created_at: record.created_at ?? ''
+  };
+}
+
+function newestFirst(a: InorganicLogEntry, b: InorganicLogEntry): number {
+  if (a.recorded_date !== b.recorded_date) return b.recorded_date.localeCompare(a.recorded_date);
+  return b.created_at.localeCompare(a.created_at);
 }
 
 function loadSavedLogs(): InorganicLogEntry[] {
@@ -243,19 +275,27 @@ export function computeDailyAggregates(
 
 export interface AddInorganicInput {
   recordedDate: string;
+  category: InorganicCategory;
   weightKg: number;
   notes?: string;
   recordedBy: string;
 }
 
+export type InorganicLoadState = 'loading' | 'ready' | 'error';
+
 interface InorganicContextValue {
   logs: InorganicLogEntry[];
+  loadState: InorganicLoadState;
+  loadError: string | null;
+  refresh: () => Promise<void>;
   monthlyAggregates: InorganicMonthlyAggregate[];
   overallMonthlyAvgKg: number;
   overallDailyAvgKg: number;
   todayTotalKg: number;
   currentMonthKey: string;
-  addEntry: (input: AddInorganicInput) => InorganicLogEntry;
+  /** Menyimpan catatan. Melempar ApiError bila server menolak. */
+  addEntry: (input: AddInorganicInput) => Promise<InorganicLogEntry>;
+  /** Hanya mode demo: backend belum punya endpoint hapus. */
   deleteEntry: (id: string) => void;
   resetInorganicDemo: () => void;
   getDailyForMonth: (monthKey: string) => InorganicDailyAggregate[];
@@ -264,14 +304,72 @@ interface InorganicContextValue {
 const InorganicContext = createContext<InorganicContextValue | null>(null);
 
 export const InorganicProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [logs, setLogs] = useState<InorganicLogEntry[]>(() => loadSavedLogs());
+  const [logs, setLogs] = useState<InorganicLogEntry[]>(() =>
+    API_ENABLED ? [] : loadSavedLogs()
+  );
+  const [loadState, setLoadState] = useState<InorganicLoadState>(API_ENABLED ? 'loading' : 'ready');
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const { token, expireSession } = useAuth();
+  // Nomor permintaan terakhir: balasan lama tidak boleh menimpa data yang lebih baru.
+  const requestSeq = useRef(0);
+
+  const refresh = useCallback(async () => {
+    if (!API_ENABLED) return;
+    const seq = ++requestSeq.current;
+    try {
+      const result = await apiRequest<{ data: ApiInorganicRecord[] }>('/inorganic');
+      if (seq !== requestSeq.current) return;
+      setLogs(result.data.map(fromApi).sort(newestFirst));
+      setLoadState('ready');
+      setLoadError(null);
+    } catch (err) {
+      if (seq !== requestSeq.current) return;
+      setLoadState('error');
+      setLoadError(getErrorMessage(err));
+    }
+  }, []);
+
+  // Muat saat dibuka, dan lagi saat tab kembali dilihat, agar input petugas lain ikut tampil.
+  useEffect(() => {
+    if (!API_ENABLED) return;
+    void refresh();
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') void refresh();
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => document.removeEventListener('visibilitychange', onVisible);
+  }, [refresh]);
 
   const currentMonthKey = getMonthKeyFromDate(getTodayDateString());
 
-  const addEntry = useCallback((input: AddInorganicInput): InorganicLogEntry => {
+  const addEntry = useCallback(async (input: AddInorganicInput): Promise<InorganicLogEntry> => {
+    if (API_ENABLED) {
+      try {
+        const result = await apiRequest<{ data: ApiInorganicRecord }>('/inorganic', {
+          method: 'POST',
+          token,
+          body: {
+            category: input.category,
+            weight_kg: round1(input.weightKg),
+            location_name: INORGANIC_DEFAULT_LOCATION,
+            recorded_date: input.recordedDate,
+            notes: input.notes?.trim() || null
+          }
+        });
+        const saved = fromApi(result.data);
+        setLogs((prev) => [saved, ...prev.filter((l) => l.id !== saved.id)].sort(newestFirst));
+        void refresh();
+        return saved;
+      } catch (err) {
+        if (err instanceof ApiError && err.status === 401) expireSession();
+        throw err;
+      }
+    }
+
     const newLog: InorganicLogEntry = {
       id: `inorg-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
       recorded_date: input.recordedDate,
+      category: input.category,
       weight_kg: round1(Math.max(0, input.weightKg)),
       location_name: INORGANIC_DEFAULT_LOCATION,
       recorded_by: input.recordedBy,
@@ -280,18 +378,13 @@ export const InorganicProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     };
 
     setLogs((prev) => {
-      const next = [newLog, ...prev].sort((a, b) => {
-        if (a.recorded_date !== b.recorded_date) {
-          return b.recorded_date.localeCompare(a.recorded_date);
-        }
-        return b.created_at.localeCompare(a.created_at);
-      });
+      const next = [newLog, ...prev].sort(newestFirst);
       saveLogs(next);
       return next;
     });
 
     return newLog;
-  }, []);
+  }, [token, expireSession, refresh]);
 
   const deleteEntry = useCallback((id: string) => {
     setLogs((prev) => {
@@ -344,6 +437,9 @@ export const InorganicProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   const value = useMemo<InorganicContextValue>(
     () => ({
       logs,
+      loadState,
+      loadError,
+      refresh,
       monthlyAggregates,
       overallMonthlyAvgKg,
       overallDailyAvgKg,
@@ -356,6 +452,9 @@ export const InorganicProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     }),
     [
       logs,
+      loadState,
+      loadError,
+      refresh,
       monthlyAggregates,
       overallMonthlyAvgKg,
       overallDailyAvgKg,

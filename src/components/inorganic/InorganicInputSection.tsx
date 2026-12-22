@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
+  AlertTriangle,
   ArrowRight,
   Calendar,
   Check,
@@ -17,7 +18,14 @@ import {
   UserCheck
 } from 'lucide-react';
 import type { AuthUser } from '../../types/telemetry';
-import { INORGANIC_DEFAULT_LOCATION } from '../../types/inorganic';
+import {
+  INORGANIC_CATEGORIES,
+  INORGANIC_CATEGORY_LABELS,
+  INORGANIC_DEFAULT_LOCATION,
+  type InorganicCategory
+} from '../../types/inorganic';
+import { API_ENABLED, ApiError, getErrorMessage } from '../../services/apiClient';
+import { InorganicDataStatus } from './InorganicDataStatus';
 import {
   computeMonthlyAggregates,
   formatMonthShortId,
@@ -35,13 +43,20 @@ export const InorganicInputSection: React.FC<InorganicInputSectionProps> = ({ us
   const { logs, addEntry, deleteEntry, resetInorganicDemo } = useInorganic();
 
   const [recordedDate, setRecordedDate] = useState<string>(() => getTodayDateString());
+  const [category, setCategory] = useState<InorganicCategory | null>(null);
   const [weightInput, setWeightInput] = useState<string>('');
+  const [saving, setSaving] = useState<boolean>(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
   const [notesInput, setNotesInput] = useState<string>('');
-  const [fieldErrors, setFieldErrors] = useState<{ date?: string; weight?: string }>({});
+  const [fieldErrors, setFieldErrors] = useState<{
+    date?: string;
+    category?: string;
+    weight?: string;
+  }>({});
   const [feedback, setFeedback] = useState<{ title: string; detail: string } | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [showApiPanel, setShowApiPanel] = useState<boolean>(false);
-  const [apiTab, setApiTab] = useState<'manual' | 'summary'>('manual');
+  const [apiTab, setApiTab] = useState<'create' | 'list'>('create');
   const [copiedApi, setCopiedApi] = useState<boolean>(false);
 
   const parsedWeight = Number(weightInput);
@@ -91,9 +106,10 @@ export const InorganicInputSection: React.FC<InorganicInputSectionProps> = ({ us
   }, [logs, recordedDate, validDraftWeight, notesInput, user.name]);
 
   const apiPayloadText = useMemo(() => {
-    if (apiTab === 'manual') {
+    if (apiTab === 'create') {
       return JSON.stringify(
         {
+          category: category ?? 'plastik',
           recorded_date: recordedDate,
           weight_kg: validDraftWeight > 0 ? validDraftWeight : 25.5,
           location_name: INORGANIC_DEFAULT_LOCATION,
@@ -105,17 +121,25 @@ export const InorganicInputSection: React.FC<InorganicInputSectionProps> = ({ us
     }
     return JSON.stringify(
       {
-        location_name: INORGANIC_DEFAULT_LOCATION,
-        month: getMonthKeyFromDate(recordedDate),
-        avg_daily_kg: livePreview.avgDailyKg,
-        month_total_kg: livePreview.monthTotalKg,
-        overall_monthly_avg_kg: livePreview.overallMonthlyAvgKg,
-        recorded_days: livePreview.recordedDays
+        status: 'success',
+        meta: { total: 1, total_weight_kg: 25.5 },
+        data: [
+          {
+            id: 1,
+            category: 'plastik',
+            weight_kg: 25.5,
+            location_name: INORGANIC_DEFAULT_LOCATION,
+            recorded_date: recordedDate,
+            recorded_by: user.name,
+            notes: null,
+            input_source: 'manual'
+          }
+        ]
       },
       null,
       2
     );
-  }, [apiTab, recordedDate, validDraftWeight, notesInput, livePreview]);
+  }, [apiTab, category, recordedDate, validDraftWeight, notesInput, user.name]);
 
   const handleQuickAddWeight = (deltaKg: number) => {
     const base = Number.isFinite(parsedWeight) && weightInput.trim() !== '' ? parsedWeight : 0;
@@ -124,34 +148,65 @@ export const InorganicInputSection: React.FC<InorganicInputSectionProps> = ({ us
     if (fieldErrors.weight) setFieldErrors((p) => ({ ...p, weight: undefined }));
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const errs: { date?: string; weight?: string } = {};
+    if (saving) return;
+    const errs: { date?: string; category?: string; weight?: string } = {};
 
     if (!recordedDate) {
       errs.date = 'Pilih tanggal pencatatan sampah anorganik.';
+    } else if (recordedDate > getTodayDateString()) {
+      errs.date = 'Tanggal tidak boleh melebihi hari ini.';
+    }
+    if (!category) {
+      errs.category = 'Pilih kategori sampah.';
     }
     if (weightInput.trim() === '' || Number.isNaN(parsedWeight)) {
       errs.weight = 'Masukkan angka berat sampah anorganik (kg).';
-    } else if (parsedWeight <= 0) {
-      errs.weight = 'Berat harus lebih besar dari 0 kg.';
+    } else if (parsedWeight < 0.1) {
+      errs.weight = 'Berat minimal 0,1 kg.';
     } else if (parsedWeight > 2000) {
       errs.weight = 'Berat melebihi batas maksimum per input (2.000 kg).';
     }
 
     setFieldErrors(errs);
-    if (Object.keys(errs).length > 0) return;
+    setSaveError(null);
+    setFeedback(null);
+    if (Object.keys(errs).length > 0 || !category) return;
 
-    const saved = addEntry({
-      recordedDate,
-      weightKg: parsedWeight,
-      notes: notesInput,
-      recordedBy: user.name
-    });
+    setSaving(true);
+    let saved;
+    try {
+      saved = await addEntry({
+        recordedDate,
+        category,
+        weightKg: parsedWeight,
+        notes: notesInput,
+        recordedBy: user.name
+      });
+    } catch (err) {
+      // Isian tidak dihapus supaya petugas bisa memperbaiki atau mencoba lagi.
+      const fields = err instanceof ApiError ? err.fields : {};
+      setFieldErrors({
+        date: fields.recorded_date,
+        category: fields.category,
+        weight: fields.weight_kg
+      });
+      // Koneksi putus di tengah jalan: server mungkin sudah menyimpan, jangan sampai dobel.
+      const uncertain = err instanceof ApiError && err.status === 0;
+      setSaveError(
+        uncertain
+          ? `${getErrorMessage(err)} Cek dulu Riwayat Input sebelum mengirim ulang, agar tidak tercatat dua kali.`
+          : `Data belum tersimpan. ${getErrorMessage(err)}`
+      );
+      return;
+    } finally {
+      setSaving(false);
+    }
 
     setFeedback({
       title: `Data anorganik ${formatShortDateId(saved.recorded_date)} berhasil disimpan`,
-      detail: `Ditambahkan ${saved.weight_kg.toFixed(1)} kg oleh ${saved.recorded_by}. Rata-rata harian & bulanan otomatis diperbarui.`
+      detail: `Ditambahkan ${saved.weight_kg.toFixed(1)} kg ${INORGANIC_CATEGORY_LABELS[category].toLowerCase()} oleh ${saved.recorded_by}. Rata-rata harian & bulanan otomatis diperbarui.`
     });
     setWeightInput('');
     setNotesInput('');
@@ -171,6 +226,8 @@ export const InorganicInputSection: React.FC<InorganicInputSectionProps> = ({ us
 
   return (
     <div className="space-y-5">
+      <InorganicDataStatus />
+
       {feedback && (
         <div
           role="status"
@@ -209,7 +266,7 @@ export const InorganicInputSection: React.FC<InorganicInputSectionProps> = ({ us
                 Input Berat Sampah Anorganik
               </h2>
               <p className="text-xs text-ink-muted">
-                Cukup masukkan tanggal dan total berat (kg). Rata-rata harian &amp; bulanan dihitung
+                Masukkan tanggal, kategori, dan berat (kg). Rata-rata harian &amp; bulanan dihitung
                 otomatis.
               </p>
             </div>
@@ -227,7 +284,7 @@ export const InorganicInputSection: React.FC<InorganicInputSectionProps> = ({ us
               </div>
             </div>
             <span className="rounded-lg bg-forest-mist px-2.5 py-1 font-mono text-[10px] font-semibold text-forest-dark">
-              TOTAL BERAT SAJA
+              BERAT PER KATEGORI
             </span>
           </div>
 
@@ -254,6 +311,7 @@ export const InorganicInputSection: React.FC<InorganicInputSectionProps> = ({ us
                 <input
                   id="inorg-date"
                   type="date"
+                  max={getTodayDateString()}
                   value={recordedDate}
                   onChange={(e) => {
                     setRecordedDate(e.target.value);
@@ -282,7 +340,7 @@ export const InorganicInputSection: React.FC<InorganicInputSectionProps> = ({ us
                 >
                   <span className="flex items-center gap-1.5">
                     <Scale className="h-3.5 w-3.5 text-forest" />
-                    Total Berat Anorganik (kg)
+                    Berat (kg)
                   </span>
                   <span className="font-mono text-[10px] font-normal text-ink-muted">
                     0,1 – 2.000 kg
@@ -316,6 +374,46 @@ export const InorganicInputSection: React.FC<InorganicInputSectionProps> = ({ us
                 )}
               </div>
             </div>
+
+            {/* Category (required by POST /api/inorganic) */}
+            <fieldset aria-describedby={fieldErrors.category ? 'inorg-category-error' : undefined}>
+              <legend className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold text-ink">
+                <Recycle className="h-3.5 w-3.5 text-forest" />
+                Kategori Sampah
+              </legend>
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                {INORGANIC_CATEGORIES.map((item) => (
+                  <label
+                    key={item}
+                    className={`flex min-h-[46px] cursor-pointer items-center justify-center rounded-xl border px-3 text-sm font-semibold transition-colors focus-within:ring-2 focus-within:ring-forest focus-within:ring-offset-2 ${
+                      category === item
+                        ? 'border-forest bg-forest text-white'
+                        : fieldErrors.category
+                          ? 'border-red-400 bg-white text-ink'
+                          : 'border-blueprint bg-white text-ink hover:border-forest'
+                    }`}
+                  >
+                    <input
+                      type="radio"
+                      name="inorg-category"
+                      value={item}
+                      checked={category === item}
+                      onChange={() => {
+                        setCategory(item);
+                        setFieldErrors((p) => ({ ...p, category: undefined }));
+                      }}
+                      className="sr-only"
+                    />
+                    {INORGANIC_CATEGORY_LABELS[item]}
+                  </label>
+                ))}
+              </div>
+              {fieldErrors.category && (
+                <p id="inorg-category-error" className="mt-1.5 text-xs text-red-700">
+                  {fieldErrors.category}
+                </p>
+              )}
+            </fieldset>
 
             {/* Quick Weight Increment Helpers */}
             <div className="flex flex-wrap items-center gap-1.5">
@@ -402,12 +500,23 @@ export const InorganicInputSection: React.FC<InorganicInputSectionProps> = ({ us
               </div>
             </div>
 
+            {saveError && (
+              <div
+                role="alert"
+                className="flex items-start gap-2.5 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-xs leading-relaxed text-red-900"
+              >
+                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-red-700" />
+                <span>{saveError}</span>
+              </div>
+            )}
+
             <button
               type="submit"
-              className="flex min-h-[48px] w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-forest-deep px-5 py-3 font-mono text-xs font-medium tracking-[0.14em] text-white shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:bg-forest active:translate-y-0"
+              disabled={saving}
+              className="disabled:cursor-wait disabled:opacity-60 flex min-h-[48px] w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-forest-deep px-5 py-3 font-mono text-xs font-medium tracking-[0.14em] text-white shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:bg-forest active:translate-y-0"
             >
               <CheckCircle2 className="h-4 w-4" />
-              <span>SIMPAN DATA ANORGANIK</span>
+              <span>{saving ? 'MENYIMPAN...' : 'SIMPAN DATA ANORGANIK'}</span>
             </button>
           </form>
         </section>
@@ -436,6 +545,9 @@ export const InorganicInputSection: React.FC<InorganicInputSectionProps> = ({ us
             </div>
 
             <div className="mt-4 max-h-[400px] space-y-2.5 overflow-y-auto pr-1">
+              {logs.length === 0 && (
+                <p className="py-6 text-center text-sm text-ink-muted">Belum ada catatan.</p>
+              )}
               {logs.slice(0, 15).map((log) => (
                 <article
                   key={log.id}
@@ -447,6 +559,11 @@ export const InorganicInputSection: React.FC<InorganicInputSectionProps> = ({ us
                       <span className="font-normal text-ink-subtle">({log.recorded_date})</span>
                     </span>
                     <span className="font-mono text-sm font-semibold tabular-nums text-forest-dark">
+                      {log.category && (
+                        <span className="mr-2 font-sans text-xs font-medium text-ink-muted">
+                          {INORGANIC_CATEGORY_LABELS[log.category]}
+                        </span>
+                      )}
                       {log.weight_kg.toFixed(1)} kg
                     </span>
                   </div>
@@ -457,7 +574,7 @@ export const InorganicInputSection: React.FC<InorganicInputSectionProps> = ({ us
                       {log.recorded_by}
                     </span>
 
-                    {confirmDeleteId === log.id ? (
+                    {API_ENABLED ? null : confirmDeleteId === log.id ? (
                       <div className="flex items-center gap-1.5">
                         <button
                           type="button"
@@ -505,7 +622,7 @@ export const InorganicInputSection: React.FC<InorganicInputSectionProps> = ({ us
                   KONTRAK API ANORGANIK (LARAVEL)
                 </p>
                 <p className="mt-0.5 text-xs text-ink-muted">
-                  Format JSON siap sambung ke tabel <code className="font-mono">inorganic_monitoring_logs</code>.
+                  Data tersimpan di tabel <code className="font-mono">inorganic_records</code>.
                 </p>
               </div>
               <button
@@ -525,25 +642,25 @@ export const InorganicInputSection: React.FC<InorganicInputSectionProps> = ({ us
                   <div className="flex gap-1.5">
                     <button
                       type="button"
-                      onClick={() => setApiTab('manual')}
+                      onClick={() => setApiTab('create')}
                       className={`min-h-[30px] cursor-pointer rounded-lg px-2.5 py-1 font-mono text-[10px] font-semibold ${
-                        apiTab === 'manual'
+                        apiTab === 'create'
                           ? 'bg-forest text-white'
                           : 'bg-white/10 text-slate-300 hover:bg-white/20'
                       }`}
                     >
-                      POST /api/inorganic/manual
+                      POST /api/inorganic
                     </button>
                     <button
                       type="button"
-                      onClick={() => setApiTab('summary')}
+                      onClick={() => setApiTab('list')}
                       className={`min-h-[30px] cursor-pointer rounded-lg px-2.5 py-1 font-mono text-[10px] font-semibold ${
-                        apiTab === 'summary'
+                        apiTab === 'list'
                           ? 'bg-forest text-white'
                           : 'bg-white/10 text-slate-300 hover:bg-white/20'
                       }`}
                     >
-                      GET /api/inorganic/summary
+                      GET /api/inorganic
                     </button>
                   </div>
 
@@ -562,9 +679,9 @@ export const InorganicInputSection: React.FC<InorganicInputSectionProps> = ({ us
                 </div>
 
                 <p className="mt-2 font-mono text-[10px] text-forest-sage">
-                  {apiTab === 'manual'
+                  {apiTab === 'create'
                     ? 'Auth: Bearer Sanctum Token (Role: admin / petugas)'
-                    : 'Publik (Read-Only): Rekap total & rata-rata harian/bulanan'}
+                    : 'Publik (Read-Only): Daftar catatan, contoh balasan'}
                 </p>
                 <pre className="mt-2 overflow-x-auto font-mono text-xs leading-relaxed text-emerald-100">
                   {apiPayloadText}
@@ -573,7 +690,7 @@ export const InorganicInputSection: React.FC<InorganicInputSectionProps> = ({ us
             )}
           </section>
 
-          {isAdmin && (
+          {isAdmin && !API_ENABLED && (
             <section className="rounded-3xl border border-forest/20 bg-ivory/95 p-5">
               <div className="flex items-center gap-2">
                 <ShieldCheck className="h-4 w-4 text-forest" />

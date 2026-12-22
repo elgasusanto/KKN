@@ -17,16 +17,19 @@ import {
 import { useAuth } from '../services/authContext';
 import {
   formatMonthFullId,
+  formatMonthShortId,
   formatShortDateId,
   getMonthKeyFromDate,
   useInorganic
 } from '../services/inorganicContext';
-import { INORGANIC_DEFAULT_LOCATION } from '../types/inorganic';
+import { INORGANIC_CATEGORY_LABELS, INORGANIC_DEFAULT_LOCATION } from '../types/inorganic';
+import { InorganicDataStatus } from '../components/inorganic/InorganicDataStatus';
 
 export const AnorganikPage: React.FC = () => {
   const { user, isAuthenticated } = useAuth();
   const {
     logs,
+    loadState,
     monthlyAggregates,
     overallMonthlyAvgKg,
     overallDailyAvgKg,
@@ -39,13 +42,15 @@ export const AnorganikPage: React.FC = () => {
     monthlyAggregates[monthlyAggregates.length - 1]?.monthKey ??
     currentMonthKey;
 
-  const [selectedMonthKey, setSelectedMonthKey] = useState<string>(defaultMonth);
+  // null = belum dipilih: ikut bulan bawaan, termasuk setelah data dari server tiba.
+  const [pickedMonthKey, setSelectedMonthKey] = useState<string | null>(null);
+  const selectedMonthKey = pickedMonthKey ?? defaultMonth;
 
   const activeMonth = useMemo(
     () =>
       monthlyAggregates.find((m) => m.monthKey === selectedMonthKey) ?? {
         monthKey: selectedMonthKey,
-        shortLabel: selectedMonthKey,
+        shortLabel: formatMonthShortId(selectedMonthKey),
         fullLabel: formatMonthFullId(selectedMonthKey),
         total_weight_kg: 0,
         recorded_days: 0,
@@ -65,6 +70,7 @@ export const AnorganikPage: React.FC = () => {
   const handleExportCsv = () => {
     const headers = [
       'recorded_date',
+      'category',
       'weight_kg',
       'location_name',
       'recorded_by',
@@ -74,6 +80,7 @@ export const AnorganikPage: React.FC = () => {
     const rows = logs.map((l) =>
       [
         l.recorded_date,
+        l.category ?? '',
         l.weight_kg.toFixed(2),
         `"${l.location_name}"`,
         `"${l.recorded_by}"`,
@@ -186,6 +193,8 @@ export const AnorganikPage: React.FC = () => {
             </div>
           </div>
         </section>
+
+        <InorganicDataStatus />
 
         {/* =============================================================== */}
         {/* 2. FOUR SOLID WHITE KPI CARDS (Daily & Monthly Averages!)       */}
@@ -307,7 +316,11 @@ export const AnorganikPage: React.FC = () => {
             </span>
           </div>
 
-          {monthLogs.length === 0 ? (
+          {monthLogs.length === 0 && loadState !== 'ready' ? (
+            <p className="py-10 text-center text-sm text-ink-muted">
+              {loadState === 'loading' ? 'Memuat catatan...' : 'Catatan belum bisa dimuat.'}
+            </p>
+          ) : monthLogs.length === 0 ? (
             <p className="py-10 text-center text-sm text-ink-muted">
               Belum ada pencatatan anorganik di bulan {activeMonth.fullLabel}.
             </p>
@@ -317,6 +330,7 @@ export const AnorganikPage: React.FC = () => {
                 <thead>
                   <tr className="border-b border-blueprint font-mono text-[10px] uppercase tracking-wider text-ink-muted">
                     <th className="py-2.5 pr-4">Tanggal</th>
+                    <th className="py-2.5 pr-4">Kategori</th>
                     <th className="py-2.5 pr-4">Berat (kg)</th>
                     <th className="py-2.5 pr-4">Vs Rata-Rata Harian</th>
                     <th className="py-2.5 pr-4">Petugas</th>
@@ -334,6 +348,9 @@ export const AnorganikPage: React.FC = () => {
                           <span className="font-normal text-ink-subtle">
                             ({entry.recorded_date})
                           </span>
+                        </td>
+                        <td className="whitespace-nowrap py-3 pr-4 text-xs text-ink">
+                          {entry.category ? INORGANIC_CATEGORY_LABELS[entry.category] : '—'}
                         </td>
                         <td className="whitespace-nowrap py-3 pr-4 font-mono text-sm font-semibold tabular-nums text-forest-dark">
                           {entry.weight_kg.toFixed(1)} kg
