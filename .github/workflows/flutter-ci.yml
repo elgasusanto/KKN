@@ -1,0 +1,34 @@
+name: Flutter CI
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "kkn_flutter/**"
+      - ".github/workflows/flutter-ci.yml"
+
+jobs:
+  test:
+    name: Flutter analyze & test
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: kkn_flutter
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Jalankan analisis
+        run: flutter analyze --no-fatal-infos
+
+      - name: Jalankan tes
+        run: flutter test
