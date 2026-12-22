@@ -24,13 +24,15 @@ class InorganicRecord {
 
   /// Parse JSON payload from Laravel API or Realtime Server.
   factory InorganicRecord.fromJson(Map<String, dynamic> json) {
-    final rawDate = json['created_at'] != null
-        ? DateTime.tryParse(json['created_at'].toString())
-        : null;
+    final rawDate = _parseDate(json['created_at']);
+    // Waktu penimbangan yang diisi petugas; created_at hanya cadangan
+    // (waktu data disimpan server).
+    final shownDate = _parseDate(json['recorded_at']) ?? rawDate;
+    final wib = shownDate == null ? null : toWib(shownDate);
 
     final formattedLabel = json['timestamp_label']?.toString() ??
-        (rawDate != null
-            ? '${rawDate.day} ${_monthName(rawDate.month)} ${rawDate.year} · ${_twoDigits(rawDate.hour)}:${_twoDigits(rawDate.minute)}'
+        (wib != null
+            ? '${wib.day} ${_monthName(wib.month)} ${wib.year} · ${_twoDigits(wib.hour)}:${_twoDigits(wib.minute)}'
             : 'Baru saja');
 
     return InorganicRecord(
@@ -59,6 +61,17 @@ class InorganicRecord {
       'created_at': createdAt?.toIso8601String(),
     };
   }
+
+  static DateTime? _parseDate(Object? value) =>
+      value == null ? null : DateTime.tryParse(value.toString());
+
+  /// Jam dinding WIB (UTC+7) tanpa bergantung pada zona waktu perangkat.
+  ///
+  /// `DateTime.parse` mengubah waktu ber-offset (mis. `…+07:00` atau `…Z`)
+  /// menjadi UTC, sehingga `.hour` langsung akan 7 jam lebih awal.
+  /// Waktu tanpa offset dianggap sudah WIB.
+  static DateTime toWib(DateTime time) =>
+      time.isUtc ? time.add(const Duration(hours: 7)) : time;
 
   static String _monthName(int month) {
     const months = [
