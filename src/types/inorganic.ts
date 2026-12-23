@@ -1,7 +1,20 @@
+/** Kategori yang diterima POST /api/inorganic. */
+export const INORGANIC_CATEGORIES = ['plastik', 'kertas', 'logam', 'kaca'] as const;
+export type InorganicCategory = (typeof INORGANIC_CATEGORIES)[number];
+
+export const INORGANIC_CATEGORY_LABELS: Record<InorganicCategory, string> = {
+  plastik: 'Plastik',
+  kertas: 'Kertas',
+  logam: 'Logam',
+  kaca: 'Kaca'
+};
+
 export interface InorganicLogEntry {
   id: string;
   /** Date string in YYYY-MM-DD (local WIB date) */
   recorded_date: string;
+  /** Tidak ada pada data demo lama */
+  category?: InorganicCategory;
   /** Weight in kilograms */
   weight_kg: number;
   /** Single primary location name */

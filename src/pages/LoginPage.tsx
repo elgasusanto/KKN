@@ -11,6 +11,7 @@ import {
   ShieldCheck,
   UserCheck
 } from 'lucide-react';
+import { API_ENABLED } from '../services/apiClient';
 import { DEMO_ACCOUNTS, useAuth } from '../services/authContext';
 import { BlueprintDecor } from '../components/layout/BlueprintDecor';
 
@@ -19,24 +20,31 @@ interface LoginLocationState {
 }
 
 export const LoginPage: React.FC = () => {
-  const { isAuthenticated, login } = useAuth();
+  const { isAuthenticated, login, notice } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const state = (location.state as LoginLocationState | null) ?? null;
-  const redirectTarget = state?.from && state.from !== '/login' ? state.from : '/petugas';
+  const redirectTarget =
+    state?.from && state.from !== '/login'
+      ? state.from
+      : API_ENABLED
+        ? '/petugas?tab=anorganik'
+        : '/petugas';
 
   const [email, setEmail] = useState<string>('');
   const [password, setPassword] = useState<string>('');
   const [showPassword, setShowPassword] = useState<boolean>(false);
   const [fieldErrors, setFieldErrors] = useState<{ email?: string; password?: string }>({});
   const [authError, setAuthError] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState<boolean>(false);
 
   if (isAuthenticated) {
     return <Navigate to={redirectTarget} replace />;
   }
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submitting) return;
     const nextErrors: { email?: string; password?: string } = {};
 
     const cleanEmail = email.trim();
@@ -56,7 +64,9 @@ export const LoginPage: React.FC = () => {
       return;
     }
 
-    const result = login(cleanEmail, password);
+    setSubmitting(true);
+    const result = await login(cleanEmail, password);
+    setSubmitting(false);
     if (!result.ok) {
       setAuthError(result.error ?? 'Gagal masuk. Periksa kembali email dan kata sandi.');
       return;
@@ -107,8 +117,8 @@ export const LoginPage: React.FC = () => {
                 Masuk ke Panel Input Petugas
               </h1>
               <p className="mt-2 text-sm leading-relaxed text-ink-muted">
-                Gunakan akun Admin atau Petugas untuk mencatat berat dan ketinggian sampah organik
-                secara manual. Warga umum tetap dapat memantau data tanpa login di halaman{' '}
+                Gunakan akun Admin atau Petugas untuk mencatat hasil penimbangan
+                sampah. Warga umum tetap dapat memantau data tanpa login di halaman{' '}
                 <Link
                   to="/dashboard"
                   className="font-medium text-forest underline decoration-forest/40 underline-offset-4 hover:decoration-forest"
@@ -117,6 +127,15 @@ export const LoginPage: React.FC = () => {
                 </Link>
                 .
               </p>
+
+              {notice && !authError && (
+                <p
+                  role="status"
+                  className="mt-5 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs leading-relaxed text-amber-900"
+                >
+                  {notice}
+                </p>
+              )}
 
               {authError && (
                 <div
@@ -213,17 +232,19 @@ export const LoginPage: React.FC = () => {
 
                 <button
                   type="submit"
-                  className="group mt-2 flex min-h-[48px] w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-forest-deep px-5 py-3 font-mono text-xs font-medium tracking-[0.14em] text-white shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:bg-forest active:translate-y-0"
+                  disabled={submitting}
+                  className="group mt-2 flex min-h-[48px] w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-forest-deep px-5 py-3 font-mono text-xs font-medium tracking-[0.14em] text-white shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:bg-forest active:translate-y-0 disabled:cursor-wait disabled:opacity-60"
                 >
-                  <span>MASUK KE PANEL PETUGAS</span>
+                  <span>{submitting ? 'MEMERIKSA AKUN...' : 'MASUK KE PANEL PETUGAS'}</span>
                   <ArrowRight className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-0.5" />
                 </button>
               </form>
             </div>
           </section>
 
-          {/* Right Column: Honest Demo Accounts & Access Policy */}
+          {/* Right Column: Demo Accounts (demo mode only) & Access Policy */}
           <aside className="space-y-4 lg:col-span-5">
+            {!API_ENABLED && (
             <div className="rounded-3xl border border-blueprint bg-white p-6 shadow-sm">
               <div className="flex items-center justify-between gap-2">
                 <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.18em] text-forest">
@@ -285,6 +306,7 @@ export const LoginPage: React.FC = () => {
                 })}
               </div>
             </div>
+            )}
 
             <div className="rounded-3xl border border-forest/15 bg-ivory/95 p-5">
               <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.18em] text-forest">
@@ -300,10 +322,10 @@ export const LoginPage: React.FC = () => {
                   login untuk input manual &amp; mencatat pengosongan bilik.
                 </li>
                 <li>
-                  • <strong className="font-semibold text-ink">Produksi Laravel:</strong>{' '}
-                  Autentikasi menggunakan{' '}
+                  • <strong className="font-semibold text-ink">Belum punya akun?</strong>{' '}
+                  Hubungi admin KKN. Autentikasi menggunakan{' '}
                   <code className="rounded bg-white px-1 py-0.5 font-mono text-[11px] text-ink">
-                    POST /api/auth/login
+                    POST /api/login
                   </code>{' '}
                   (Sanctum).
                 </li>

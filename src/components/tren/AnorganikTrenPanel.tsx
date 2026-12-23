@@ -1,6 +1,7 @@
 import React, { useMemo } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useInorganic } from '../../services/inorganicContext';
+import { InorganicDataStatus } from '../inorganic/InorganicDataStatus';
 import { InorganicDailyChart, InorganicMonthlyChart } from '../inorganic/InorganicCharts';
 
 const chip = (active: boolean) =>
@@ -42,6 +43,8 @@ export const AnorganikTrenPanel: React.FC = () => {
           <b className="font-semibold text-ink">Anorganik</b>.
         </p>
       </header>
+
+      <InorganicDataStatus />
 
       <section aria-label="Filter grafik anorganik" className="rounded-2xl border border-blueprint bg-white p-4 shadow-sm">
         <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Pilih bulan">
