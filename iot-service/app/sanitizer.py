@@ -1,4 +1,3 @@
-
 from datetime import datetime, timezone
 from zoneinfo import ZoneInfo
 
@@ -6,28 +5,14 @@ from app.schemas import (
     TelemetryReading,
     CompostReading,
     ScaleReading,
+    clean_number,
 )
 
 WIB = ZoneInfo("Asia/Jakarta")
 
-
-def clean_number(value):
-    if value is None or str(value).strip().upper() in {
-        "", "ERROR", "NAN", "NONE"
-    }:
-        return None
-
-    try:
-        number = float(value)
-    except (ValueError, TypeError):
-        return None
-
-    if number != number or number in (
-        float("inf"), float("-inf")
-    ):
-        return None
-
-    return number
+# Kode field4 dari sensor. Disimpulkan dari data ThingSpeak NODE_01 & NODE_03
+# (isi 0-43% = 0, 50-68% = 1, 88-100% = 2), belum dikonfirmasi tim Elektro.
+STATUS_CODES = {"0": "KOSONG", "1": "HAMPIR PENUH", "2": "PENUH"}
 
 
 def clean_timestamp(feed: dict):
@@ -69,12 +54,8 @@ def get_entry_id(feed: dict) -> int:
 def sanitize_reading(device_id: str, feed: dict) -> TelemetryReading:
     entry_id = get_entry_id(feed)
 
-    weight = clean_number(feed.get("field1"))
     distance = clean_number(feed.get("field2"))
     fill = clean_number(feed.get("field3"))
-
-    if weight is None or weight < 0:
-        weight = 0.0
 
     if distance is not None and distance < 0:
         distance = None
@@ -82,18 +63,20 @@ def sanitize_reading(device_id: str, feed: dict) -> TelemetryReading:
     if fill is not None and not 0 <= fill <= 100:
         fill = None
 
+    raw_status = str(feed.get("field4") or "KOSONG").strip()
+
     sensor_error = distance is None or fill is None
 
     status = (
         "GANGGUAN"
         if sensor_error
-        else str(feed.get("field4") or "KOSONG").strip()
+        else STATUS_CODES.get(raw_status, raw_status)
     )
 
     return TelemetryReading(
         device_id=device_id,
         external_entry_id=entry_id,
-        weight_kg=weight,
+        weight_kg=feed.get("field1"),  # dinormalisasi oleh schema
         distance_cm=distance,
         fill_percentage=fill,
         status=status,
